@@ -1,19 +1,20 @@
-"""Stop (or offer to stop) the parking when the user drives away.
+"""Ask to stop the parking when CarPlay connects; stop it when driving off.
 
-All of these must hold to stop automatically:
-1. CarPlay is connected: event EVENT_CARPLAY or the audio output sensor.
-2. A recent position fix (accuracy at most MAX_ACCURACY) lies at least
-   `drive_distance` from where the parking started.
-3. The phone is moving like a car: speed attribute of the fix at least
-   MIN_SPEED or the activity sensor reports Automotive.
-4. The user was at the car: a fix within `near_distance` of the start
-   position was seen at most NEAR_WINDOW before CarPlay connected.
+Every CarPlay connect (event EVENT_CARPLAY or the audio output sensor) while a
+parking runs sends a question with a Stop button. A reconnect within
+RECONNECT_GRACE is the same session and asks nothing.
 
-If 1-3 hold but 4 does not (for example CarPlay in someone else's car), the
-user is asked instead. The audio sensor often misses CarPlay, so without it
-the user is also asked when 2 holds, the activity is Automotive and a fix near
-the start was seen in the last NEAR_WINDOW. Each parking triggers at most one
-stop or question.
+In mode "auto" the parking is also stopped when all of these hold:
+1. CarPlay is connected.
+2. A recent accurate fix lies at least `drive_distance` from where the
+   parking started and MOVE_AFTER_CARPLAY from where CarPlay connected.
+3. The phone moves like a car: speed at least MIN_SPEED or Automotive.
+4. The user was at the car: a fix within `near_distance` of the start was
+   seen at most NEAR_WINDOW before CarPlay connected.
+
+Without CarPlay the user is asked once when 2 (start distance) holds, the
+activity is Automotive and a fix near the start was seen in the last
+NEAR_WINDOW.
 """
 
 from __future__ import annotations
@@ -188,7 +189,8 @@ class ParksterAutoStop:
         # phone has moved MOVE_AFTER_CARPLAY from it (sitting in the car is not
         # driving, and iOS reports Automotive as soon as CarPlay connects).
         self._carplay_pos: Position | None = None
-        self._done = False
+        self._done = False  # stopped
+        self._asked = False
 
     @callback
     def async_start(self) -> None:
@@ -279,6 +281,7 @@ class ParksterAutoStop:
                     self._carplay_since = now
                     self._carplay_pos = None
                     self._request_location()
+                    self._ask()
             self._carplay_lost = None
             self._carplay_via_event = self._carplay_via_event or via_event
         else:
@@ -311,27 +314,26 @@ class ParksterAutoStop:
         if pos is None or distance_m(self._start, pos) < self.drive:
             return
         if self._carplay_since is not None:
+            # The question went out when CarPlay connected; only a stop is left.
+            if self.mode != AUTOSTOP_AUTO or self._carplay_pos is None:
+                return
             if distance_m(self._carplay_pos, pos) < MOVE_AFTER_CARPLAY:
                 return
             if not self._moving(tracker):
                 return
-            since = self._carplay_since
-            may_stop = True
-        else:
-            # The audio sensor often misses CarPlay: iOS gives the app no
-            # background time. Driving off is then only asked about.
-            if not self._automotive():
+            if not self._was_at_car(self._carplay_since):
                 return
-            since = now
-            may_stop = False
-        was_at_car = self._last_near is not None and self._last_near >= since - NEAR_WINDOW
-        if not was_at_car and not may_stop:
-            return
-        self._done = True
-        if self.mode == AUTOSTOP_AUTO and may_stop and was_at_car:
+            self._done = True
             self.hass.async_create_task(self._stop())
-        else:
-            self._ask()
+            return
+        # CarPlay not reported (the audio sensor misses it while no sound
+        # plays): ask once when driving off from the car is likely.
+        if self._asked or not self._automotive() or not self._was_at_car(now):
+            return
+        self._ask()
+
+    def _was_at_car(self, since: datetime) -> bool:
+        return self._last_near is not None and self._last_near >= since - NEAR_WINDOW
 
     # --- actions -----------------------------------------------------------
 
@@ -360,6 +362,7 @@ class ParksterAutoStop:
         )
 
     def _ask(self) -> None:
+        self._asked = True
         data = {
             "actions": [
                 {

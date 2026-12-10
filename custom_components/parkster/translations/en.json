@@ -36,7 +36,7 @@
           "app_version": "App version",
           "extend_minutes": "Extension (minutes)",
           "notify_service": "iPhone for Live Activity and notifications",
-          "autostop": "Stop parking when driving off",
+          "autostop": "Stop parking when driving off / ask on CarPlay",
           "tracker": "Phone location",
           "audio_sensor": "Phone audio output sensor (optional)",
           "activity_sensor": "Phone activity sensor (optional)",
@@ -46,7 +46,7 @@
         "data_description": {
           "notify_service": "While a parking runs, this device gets a Live Activity with the remaining time and a notification with Extend and Stop buttons. Leave empty to turn this off.",
           "notify_enabled": "Off = no Live Activity and no notification, even with a phone selected.",
-          "autostop": "Needs the activity sensor; CarPlay is used when the phone reports it. Ask = notification with a Stop button. Automatic = stops by itself if CarPlay is connected and you were at the car shortly before, otherwise asks.",
+          "autostop": "Needs the activity sensor. Ask = notification with a Stop button every time CarPlay connects. Automatic = the same, and the parking is also stopped once you drive off from the car.",
           "tracker": "device_tracker of the phone that connects to CarPlay.",
           "audio_sensor": "Shows CarPlay only while sound plays over CarPlay. The reliable way is a Shortcuts automation that fires the event parkster_carplay, see the README.",
           "activity_sensor": "Companion app sensor Activity; Automotive counts as driving if the location has no speed.",

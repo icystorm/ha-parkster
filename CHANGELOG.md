@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- The question with a Stop button now comes every time CarPlay connects while a parking runs, not only after driving off. A reconnect within 5 minutes asks nothing.
+- *Automatic* still stops the parking by itself once you have driven off; the stop notification replaces the question.
+
 ## 0.4.7
 
 - Stop parking when driving off: nothing happens until the phone has moved at least 100 m from where it was when CarPlay connected. iOS reports Automotive as soon as CarPlay connects, which triggered the question while still parked.

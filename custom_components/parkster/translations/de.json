@@ -36,7 +36,7 @@
           "app_version": "App-Version",
           "extend_minutes": "Verlängerung (Minuten)",
           "notify_service": "iPhone für Live-Aktivität und Meldungen",
-          "autostop": "Parken beim Losfahren beenden",
+          "autostop": "Parken beim Losfahren beenden / nachfragen",
           "tracker": "Standort des iPhones",
           "audio_sensor": "Sensor Audioausgabe des iPhones (optional)",
           "activity_sensor": "Sensor Aktivität des iPhones (optional)",
@@ -46,7 +46,7 @@
         "data_description": {
           "notify_service": "Während eines Parkvorgangs bekommt dieses Gerät eine Live-Aktivität mit der Restzeit und eine Meldung mit den Knöpfen Verlängern und Beenden. Leer lassen, um das auszuschalten.",
           "notify_enabled": "Aus = keine Live-Aktivität und keine Meldung, auch wenn ein iPhone gewählt ist.",
-          "autostop": "Braucht den Aktivitätssensor; CarPlay wird genutzt, wenn das iPhone es meldet. Fragen = Meldung mit Knopf Beenden. Automatisch = beendet selbst, wenn CarPlay verbunden ist und du kurz vorher am Auto warst, sonst wird gefragt.",
+          "autostop": "Braucht den Aktivitätssensor. Fragen = Meldung mit Knopf Beenden bei jedem Verbinden mit CarPlay. Automatisch = ebenso, und das Parken wird zusätzlich beendet, sobald du vom Auto wegfährst.",
           "tracker": "device_tracker des iPhones, das sich mit CarPlay verbindet.",
           "audio_sensor": "Zeigt CarPlay nur, solange Ton über CarPlay läuft. Zuverlässig ist eine Kurzbefehle-Automation, die das Ereignis parkster_carplay auslöst, siehe README.",
           "activity_sensor": "Companion-App-Sensor Aktivität; Automotive zählt als Fahren, wenn der Standort keine Geschwindigkeit liefert.",

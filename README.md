@@ -39,19 +39,20 @@ Note: a parking started in the Parkster app shows up at the next poll, so the Li
 
 ## Stop parking when driving off
 
-Optional, off by default. Needs an iPhone with the Companion app and CarPlay. In the options, pick the phone's `device_tracker`, its *Audio Output* sensor and, optionally, its *Activity* sensor.
+Optional, off by default. Needs an iPhone with the Companion app and CarPlay. In the options, pick the phone's `device_tracker` and its *Activity* sensor; the *Audio Output* sensor is optional.
 
-The parking counts as driven off when all of these hold:
+**Question on CarPlay.** Every time CarPlay connects while a parking runs, you get a notification with a Stop button (*Ask* and *Automatic*). A reconnect within 5 minutes counts as the same drive and asks nothing.
+
+**Automatic stop.** With *Automatic*, the parking is also stopped when all of these hold:
 
 - CarPlay is connected (Shortcuts event or audio output sensor),
-- an accurate location (at most 100 m uncertainty) is at least the "driven off" distance (default 300 m) from where the parking started,
-- the phone moves at car speed (at least 4 m/s) or the activity is Automotive.
+- an accurate location (at most 100 m uncertainty) is at least the "driven off" distance (default 300 m) from where the parking started and at least 100 m from where CarPlay connected,
+- the phone moves at car speed (at least 4 m/s) or the activity is Automotive,
+- the phone was within the "at the car" distance (default 200 m) of the start position at most 15 minutes before CarPlay connected.
 
-Nothing happens until the phone has moved at least 100 m from where it was when CarPlay connected. Sitting in the parked car or walking to it and away again does not count. The start position is the phone's location when the parking started (from the recorder), or the zone's position if none is known.
+Sitting in the parked car or walking to it and away again does not count. The start position is the phone's location closest in time to the parking start (from the recorder), or the zone's position if none is known.
 
-Without CarPlay, you are asked (never stopped automatically) when an accurate location is at least the "driven off" distance from the start, the activity is Automotive, and the phone was within the "at the car" distance of the start in the last 15 minutes.
-
-*Ask* sends a notification with a Stop button. *Automatic* stops the parking by itself if the phone was within the "at the car" distance (default 200 m) of the start position shortly before CarPlay connected, and asks otherwise. A CarPlay reconnect within 5 minutes counts as the same drive. Each parking is stopped or asked about at most once.
+**Without CarPlay.** If CarPlay is not reported, you are asked once when an accurate location is at least the "driven off" distance from the start, the activity is Automotive, and the phone was within the "at the car" distance of the start in the last 15 minutes. It is never stopped automatically without CarPlay.
 
 ### Setup
 

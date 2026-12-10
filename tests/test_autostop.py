@@ -100,15 +100,19 @@ async def test_stops_after_driving_off(hass, aioclient_mock, freezer: FrozenDate
     await _move(hass, CAR, 0)  # sitting in the car
     assert not _stopped(aioclient_mock)
 
+    (question,) = _autostop_msgs(calls)  # asked as soon as CarPlay connected
+    assert question.data["title"] == "Driving off?"
+
     await _move(hass, FAR, 12)
     assert _stopped(aioclient_mock)
-    (msg,) = _autostop_msgs(calls)
+    question, msg = _autostop_msgs(calls)
     assert msg.data["title"] == "Parking stopped automatically"
+    assert msg.data["data"]["tag"] == question.data["data"]["tag"]
     assert "Ringvägen 10" in msg.data["message"]
     assert "17.5 SEK" in msg.data["message"]
 
     await _move(hass, (59.33, 18.07), 15)
-    assert len(_autostop_msgs(calls)) == 1
+    assert len(_autostop_msgs(calls)) == 2
 
 
 @pytest.mark.freeze_time(NOW)
@@ -141,7 +145,7 @@ async def test_no_stop_when_walking_away(hass, aioclient_mock, freezer):
     hass.states.async_set(ACTIVITY, "Walking")
     await _move(hass, FAR, 1.4)
     assert not _stopped(aioclient_mock)
-    assert not _autostop_msgs(calls)
+    assert len(_autostop_msgs(calls)) == 1  # only the question on connect
 
 
 @pytest.mark.freeze_time(NOW)
@@ -292,7 +296,7 @@ async def test_short_carplay_drop_keeps_drive(hass, aioclient_mock, freezer):
 
 @pytest.mark.freeze_time(NOW)
 async def test_long_carplay_break_asks(hass, aioclient_mock, freezer):
-    """Reconnected 30 min later far from the car: only a question."""
+    """Reconnected 30 min later far from the car: asked again, not stopped."""
     _, calls = await _setup(hass, aioclient_mock, "auto")
     freezer.tick(timedelta(hours=1))
     await _move(hass, CAR, 0)
@@ -303,7 +307,7 @@ async def test_long_carplay_break_asks(hass, aioclient_mock, freezer):
     await _carplay_event(hass, True)
     await _move(hass, FAR, 12)
     assert not _stopped(aioclient_mock)
-    assert len(_autostop_msgs(calls)) == 1
+    assert len(_autostop_msgs(calls)) == 2
 
 
 def test_closest_fix_prefers_arrival_after_check_in():
@@ -335,17 +339,15 @@ def test_closest_fix_prefers_arrival_after_check_in():
 
 
 @pytest.mark.freeze_time(NOW)
-async def test_no_trigger_before_moving_from_carplay_point(hass, aioclient_mock, freezer):
-    """Live case: wrong start 2 km off, Automotive as soon as CarPlay connected."""
-    with patch(
-        "custom_components.parkster.autostop.position_at", return_value=(59.33, 18.07)
-    ):
-        _, calls = await _setup(hass, aioclient_mock, "auto")
+async def test_no_stop_before_moving_from_carplay_point(hass, aioclient_mock, freezer):
+    """Live case: iOS reports Automotive as soon as CarPlay connects."""
+    await _setup(hass, aioclient_mock, "auto")
     freezer.tick(timedelta(hours=1))
-    await _move(hass, CAR, 0)
+    await _move(hass, CAR, 0)  # walked past the start point
+    await _move(hass, (59.3125, 18.07), 0)  # car stands 280 m from the start
     await _carplay_event(hass, True)
     hass.states.async_set(ACTIVITY, "Automotive")
-    await _move(hass, (59.3105, 18.07), 0)  # 55 m: still parking out
-    assert not _autostop_msgs(calls)
-    await _move(hass, (59.313, 18.07), 10)  # 330 m from the CarPlay point
-    assert len(_autostop_msgs(calls)) == 1
+    await _move(hass, (59.313, 18.07), 0)  # 333 m from start, 55 m from CarPlay
+    assert not _stopped(aioclient_mock)
+    await _move(hass, (59.315, 18.07), 10)
+    assert _stopped(aioclient_mock)
