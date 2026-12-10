@@ -1,29 +1,29 @@
-# Änderungen
+# Changelog
 
 ## 0.2.3
 
-- Versionshinweise erscheinen jetzt im Update-Dialog von Home Assistant.
-- Versionsnummern ohne „v“ (0.2.3 statt v0.2.3).
+- Release notes now show in Home Assistant's update dialog.
+- Version numbers without the "v" prefix (0.2.3 instead of v0.2.3).
 
 ## 0.2.2
 
-- Logo auch rechts oben auf der Integrationsseite.
+- Logo also shown in the top right of the integration page.
 
 ## 0.2.1
 
-- Parkster-Logo als Symbol der Integration.
+- Parkster logo as the integration icon.
 
 ## 0.2.0
 
-- An die echte Parkster-Antwort angepasst: gespeicherte Zonen heißen dort „favorites“.
-- Neuer Sensor „Favorisierte Zonen“ mit Zonencode und Stadt.
-- Neuer Diagnose-Sensor „Konto gesperrt“.
-- „Parken starten“ findet Favoriten direkt über den Zonencode.
-- Zahlungskonto wählbar über Typ: `private` oder `at_work`; Standard ist privat.
+- Matched the live Parkster response: saved zones are called "favorites" there.
+- New sensor "Favorite zones" with zone code and city.
+- New diagnostic sensor "Account blocked".
+- "Start parking" finds favourites directly by zone code.
+- Payment account selectable by type: `private` or `at_work`; private is the default.
 
 ## 0.1.0
 
-- Erste Version: Sensoren für Parkvorgang, Zone, Fahrzeug, Kosten, Restzeit, Langzeitparken und Fahrzeuge.
-- Anmeldung mit E-Mail oder Telefonnummer und Passwort.
-- Aktionen: Parken starten, verlängern, beenden, Kosten schätzen.
-- Abfrage nur alle 15 Minuten und kurz nach Parkende; Restzeit zählt lokal.
+- First version: sensors for parking status, zone, car, cost, remaining time, long-term parkings and cars.
+- Sign in with email or phone number and password.
+- Actions: start, extend and stop parking, estimate cost.
+- Polls only every 15 minutes and shortly after a parking ends; the remaining time counts down locally.
