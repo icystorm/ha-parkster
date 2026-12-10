@@ -100,11 +100,17 @@ async def test_options_flow(hass, aioclient_mock, config_entry):
 
     result = await hass.config_entries.options.async_init(config_entry.entry_id)
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {CONF_SCAN_INTERVAL: 30, CONF_APP_VERSION: "800"}
+        result["flow_id"],
+        {CONF_SCAN_INTERVAL: 30, "extend_minutes": 20, CONF_APP_VERSION: "800"},
     )
     await hass.async_block_till_done()
 
-    assert config_entry.options == {CONF_SCAN_INTERVAL: 30, CONF_APP_VERSION: "800"}
+    assert config_entry.options == {
+        "notify_enabled": True,
+        CONF_SCAN_INTERVAL: 30,
+        "extend_minutes": 20,
+        CONF_APP_VERSION: "800",
+    }
     assert config_entry.runtime_data.update_interval.total_seconds() == 30 * 60
     _, url, _, _ = aioclient_mock.mock_calls[-1]
     assert url.query["version"] == "800"
@@ -120,3 +126,30 @@ async def test_phone_number_spaces_removed(hass, aioclient_mock):
     )
     assert result["data"]["username"] == "0701234567"
     assert result["title"] == "0701234567"
+
+
+async def test_options_list_mobile_app_phones(hass, aioclient_mock, config_entry):
+    config_entry.add_to_hass(hass)
+    aioclient_mock.get(LOGIN_URL, json=load("login_idle.json"))
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    hass.services.async_register("notify", "mobile_app_patricks_iphone", lambda c: None)
+    hass.services.async_register("notify", "persistent_notification", lambda c: None)
+
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    selector = result["data_schema"].schema["notify_service"]
+    options = selector.config["options"]
+    assert options == [{"value": "mobile_app_patricks_iphone", "label": "Patricks Iphone"}]
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "notify_enabled": True,
+            "notify_service": "mobile_app_patricks_iphone",
+            CONF_SCAN_INTERVAL: 15,
+            "extend_minutes": 15,
+            CONF_APP_VERSION: "725",
+        },
+    )
+    await hass.async_block_till_done()
+    assert config_entry.options["notify_service"] == "mobile_app_patricks_iphone"

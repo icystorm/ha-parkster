@@ -31,12 +31,22 @@ On older versions with standalone HACS: HACS → three-dot menu → *Custom repo
 
 If several parkings run at once, the sensors show the one that ends first. The zone sensor lists all of them in its `parkings` attribute.
 
+## Live Activity on the iPhone
+
+In the integration's options, pick the iPhone (any `notify.mobile_app_*` device). While a parking runs, that phone shows a Live Activity with the remaining time counting down, the end time, zone and license plate, plus a notification with **+N min** and **Stop parking** buttons. Live Activities cannot carry buttons themselves, so the buttons live in the notification. Both disappear when the parking ends. Requires the Home Assistant Companion App with Live Activity support (iOS 17.2+). The switch in the options turns both off.
+
+Note: a parking started in the Parkster app shows up at the next poll, so the Live Activity can appear up to one polling interval late.
+
+## Buttons
+
+`button.parkster_stop_parking` and `button.parkster_extend_parking` act on the running parking and are unavailable when none runs. The extension length is set in the options.
+
 ## Actions
 
 | Action | What it does |
 | --- | --- |
 | `parkster.start_parking` | Starts a short-term parking. Needs `zone_code` (from the sign) or `zone_id`, and `duration` in minutes. `license_plate` is needed when the account has several cars. The zone code is looked up in your favourites, then around home (or `latitude`/`longitude`), then by text search. **Costs money.** |
-| `parkster.extend_parking` | Adds `duration` minutes to the running parking. **Costs money.** |
+| `parkster.extend_parking` | Adds `duration` minutes (default: the extension set in the options) to the running parking. **Costs money.** |
 | `parkster.stop_parking` | Ends the running parking. |
 | `parkster.estimate_cost` | Returns the probable cost without parking. |
 

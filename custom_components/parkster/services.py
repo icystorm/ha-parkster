@@ -56,7 +56,7 @@ EXTEND_SCHEMA = vol.Schema(
     {
         **_ENTRY,
         vol.Optional(ATTR_PARKING_ID): vol.Coerce(int),
-        vol.Required(ATTR_DURATION): _MINUTES,
+        vol.Optional(ATTR_DURATION): _MINUTES,
     }
 )
 STOP_SCHEMA = vol.Schema({**_ENTRY, vol.Optional(ATTR_PARKING_ID): vol.Coerce(int)})
@@ -210,22 +210,20 @@ def async_setup_services(hass: HomeAssistant) -> None:
         coordinator = _coordinator(hass, call)
         parking_id = _running_parking_id(coordinator, call.data.get(ATTR_PARKING_ID))
         try:
-            parking = await coordinator.client.extend_parking(
-                parking_id, call.data[ATTR_DURATION]
+            parking = await coordinator.async_extend(
+                parking_id, call.data.get(ATTR_DURATION, coordinator.extend_minutes)
             )
         except ParksterError as err:
             raise HomeAssistantError(f"Could not extend parking: {err}") from err
-        coordinator.apply_parking(parking)
         return _summary(parking)
 
     async def stop(call: ServiceCall) -> ServiceResponse:
         coordinator = _coordinator(hass, call)
         parking_id = _running_parking_id(coordinator, call.data.get(ATTR_PARKING_ID))
         try:
-            parking = await coordinator.client.stop_parking(parking_id)
+            parking = await coordinator.async_stop(parking_id)
         except ParksterError as err:
             raise HomeAssistantError(f"Could not stop parking: {err}") from err
-        coordinator.apply_parking({**parking, "id": parking_id}, ended=True)
         return _summary(parking)
 
     async def estimate(call: ServiceCall) -> ServiceResponse:

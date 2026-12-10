@@ -19,9 +19,10 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import ParksterConfigEntry, ParksterCoordinator
+from .notifier import ParksterNotifier
 from .services import async_setup_services
 
-PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -48,6 +49,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ParksterConfigEntry) -> 
     entry.runtime_data = coordinator
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    ParksterNotifier(hass, entry, coordinator).async_start()
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
 

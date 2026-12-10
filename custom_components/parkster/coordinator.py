@@ -14,7 +14,13 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import ParksterAuthError, ParksterClient, ParksterError
-from .const import DOMAIN, END_GRACE, MIN_SCAN_INTERVAL
+from .const import (
+    CONF_EXTEND_MINUTES,
+    DEFAULT_EXTEND_MINUTES,
+    DOMAIN,
+    END_GRACE,
+    MIN_SCAN_INTERVAL,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -103,3 +109,22 @@ class ParksterCoordinator(DataUpdateCoordinator[ParksterData]):
         )
         self._schedule_next(new)
         self.async_set_updated_data(new)
+
+    @property
+    def extend_minutes(self) -> int:
+        """Minutes to add when no duration is given."""
+        return int(
+            self.config_entry.options.get(CONF_EXTEND_MINUTES, DEFAULT_EXTEND_MINUTES)
+        )
+
+    async def async_extend(self, parking_id: int, minutes: int) -> dict[str, Any]:
+        """Extend a parking and update the entities from the answer."""
+        parking = await self.client.extend_parking(parking_id, minutes)
+        self.apply_parking(parking)
+        return parking
+
+    async def async_stop(self, parking_id: int) -> dict[str, Any]:
+        """Stop a parking and update the entities from the answer."""
+        parking = await self.client.stop_parking(parking_id)
+        self.apply_parking({**parking, "id": parking_id}, ended=True)
+        return parking

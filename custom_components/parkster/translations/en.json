@@ -29,10 +29,17 @@
   "options": {
     "step": {
       "init": {
-        "description": "Polling interval while no parking runs. During a parking, Parkster is polled right after it ends. Only change the app version if Parkster starts rejecting requests.",
+        "description": "Polling interval while no parking runs. During a parking, Parkster is polled right after it ends. The extension applies to the Extend parking button and to the action without a duration. Only change the app version if Parkster starts rejecting requests.",
         "data": {
+          "notify_enabled": "Live Activity and notification while parking",
           "scan_interval": "Polling interval (minutes)",
-          "app_version": "App version"
+          "app_version": "App version",
+          "extend_minutes": "Extension (minutes)",
+          "notify_service": "iPhone for Live Activity and notifications"
+        },
+        "data_description": {
+          "notify_service": "While a parking runs, this device gets a Live Activity with the remaining time and a notification with Extend and Stop buttons. Leave empty to turn this off.",
+          "notify_enabled": "Off = no Live Activity and no notification, even with a phone selected."
         }
       }
     }
@@ -73,6 +80,14 @@
       },
       "favorite_zones": {
         "name": "Favorite zones"
+      }
+    },
+    "button": {
+      "stop_parking": {
+        "name": "Stop parking"
+      },
+      "extend_parking": {
+        "name": "Extend parking"
       }
     }
   },
@@ -129,7 +144,7 @@
         },
         "duration": {
           "name": "Duration",
-          "description": "Minutes to add."
+          "description": "Minutes to add. Defaults to the value set in the options."
         }
       }
     },

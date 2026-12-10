@@ -58,7 +58,6 @@ extend_parking:
           max: 999999999
           mode: box
     duration:
-      required: true
       example: 30
       selector:
         number:

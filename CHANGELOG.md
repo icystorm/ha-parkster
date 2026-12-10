@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Live Activity on the iPhone while a parking runs: countdown of the remaining time, end time, zone and license plate.
+- Notification with "+15 min" and "Stop parking" buttons alongside the Live Activity. Live Activities themselves cannot have buttons.
+- New options: which iPhone gets the Live Activity and notification, an on/off switch for both, and how many minutes "Extend" adds (default 15).
+- New buttons "Stop parking" and "Extend parking" for dashboards.
+- `parkster.extend_parking` without `duration` uses the extension from the options.
+
 ## 0.2.3
 
 - Release notes now show in Home Assistant's update dialog.

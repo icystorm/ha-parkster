@@ -29,10 +29,17 @@
   "options": {
     "step": {
       "init": {
-        "description": "Abfrageintervall ohne laufendes Parken. Während eines Parkvorgangs wird kurz nach dem Ende abgefragt. Die App-Version nur ändern, wenn Parkster Anfragen ablehnt.",
+        "description": "Abfrageintervall ohne laufendes Parken. Während eines Parkvorgangs wird kurz nach dem Ende abgefragt. Die Verlängerung gilt für die Taste „Parken verlängern“ und für die Aktion ohne Dauer. Die App-Version nur ändern, wenn Parkster Anfragen ablehnt.",
         "data": {
+          "notify_enabled": "Live-Aktivität und Meldung beim Parken",
           "scan_interval": "Abfrageintervall (Minuten)",
-          "app_version": "App-Version"
+          "app_version": "App-Version",
+          "extend_minutes": "Verlängerung (Minuten)",
+          "notify_service": "iPhone für Live-Aktivität und Meldungen"
+        },
+        "data_description": {
+          "notify_service": "Während eines Parkvorgangs bekommt dieses Gerät eine Live-Aktivität mit der Restzeit und eine Meldung mit den Knöpfen Verlängern und Beenden. Leer lassen, um das auszuschalten.",
+          "notify_enabled": "Aus = keine Live-Aktivität und keine Meldung, auch wenn ein iPhone gewählt ist."
         }
       }
     }
@@ -73,6 +80,14 @@
       },
       "favorite_zones": {
         "name": "Favorisierte Zonen"
+      }
+    },
+    "button": {
+      "stop_parking": {
+        "name": "Parken beenden"
+      },
+      "extend_parking": {
+        "name": "Parken verlängern"
       }
     }
   },
@@ -129,7 +144,7 @@
         },
         "duration": {
           "name": "Dauer",
-          "description": "Minuten, die dazukommen."
+          "description": "Minuten, die dazukommen. Standard: Wert aus den Optionen."
         }
       }
     },

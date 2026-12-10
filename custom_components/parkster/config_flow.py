@@ -17,12 +17,22 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import (
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+)
 
 from .api import ParksterAuthError, ParksterClient, ParksterError
 from .const import (
     CONF_APP_VERSION,
+    CONF_EXTEND_MINUTES,
+    CONF_NOTIFY_ENABLED,
+    CONF_NOTIFY_SERVICE,
     CONF_SCAN_INTERVAL,
     DEFAULT_APP_VERSION,
+    DEFAULT_EXTEND_MINUTES,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
 )
@@ -117,7 +127,7 @@ class ParksterConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class ParksterOptionsFlow(OptionsFlow):
-    """Polling interval and the app version sent to Parkster."""
+    """Polling interval, extension length and the app version."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -126,14 +136,42 @@ class ParksterOptionsFlow(OptionsFlow):
         if user_input is not None:
             return self.async_create_entry(data=user_input)
         options = self.config_entry.options
+        phones = [
+            SelectOptionDict(
+                value=name,
+                label=name.removeprefix("mobile_app_").replace("_", " ").title(),
+            )
+            for name in sorted(self.hass.services.async_services_for_domain("notify"))
+            if name.startswith("mobile_app_")
+        ]
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
                 {
                     vol.Required(
+                        CONF_NOTIFY_ENABLED,
+                        default=options.get(CONF_NOTIFY_ENABLED, True),
+                    ): bool,
+                    vol.Optional(
+                        CONF_NOTIFY_SERVICE,
+                        description={
+                            "suggested_value": options.get(CONF_NOTIFY_SERVICE)
+                        },
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=phones, mode=SelectSelectorMode.DROPDOWN
+                        )
+                    ),
+                    vol.Required(
                         CONF_SCAN_INTERVAL,
                         default=options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
                     ): vol.All(vol.Coerce(int), vol.Range(min=5, max=120)),
+                    vol.Required(
+                        CONF_EXTEND_MINUTES,
+                        default=options.get(
+                            CONF_EXTEND_MINUTES, DEFAULT_EXTEND_MINUTES
+                        ),
+                    ): vol.All(vol.Coerce(int), vol.Range(min=1, max=240)),
                     vol.Required(
                         CONF_APP_VERSION,
                         default=options.get(CONF_APP_VERSION, DEFAULT_APP_VERSION),
