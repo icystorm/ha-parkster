@@ -59,6 +59,8 @@ START_LOOKBACK = timedelta(minutes=10)
 # -> Home Assistant "Fire Event"), data {"connected": true|false}. The audio
 # output sensor alone misses CarPlay when no sound is playing.
 EVENT_CARPLAY = "parkster_carplay"
+# A reconnect within this time counts as the same CarPlay session.
+RECONNECT_GRACE = timedelta(minutes=5)
 
 Position = tuple[float, float]
 
@@ -159,6 +161,7 @@ class ParksterAutoStop:
         self._last_near: datetime | None = None
         self._carplay_since: datetime | None = None
         self._carplay_via_event = False
+        self._carplay_lost: tuple[datetime, datetime] | None = None
         self._done = False
 
     @callback
@@ -242,10 +245,18 @@ class ParksterAutoStop:
     def _set_carplay(self, connected: bool, now: datetime, *, via_event: bool) -> None:
         if connected:
             if self._carplay_since is None:
-                self._carplay_since = now
-                self._request_location()
+                lost = self._carplay_lost
+                if lost is not None and now - lost[1] <= RECONNECT_GRACE:
+                    # Short drop, e.g. phone unplugged: same drive as before.
+                    self._carplay_since = lost[0]
+                else:
+                    self._carplay_since = now
+                    self._request_location()
+            self._carplay_lost = None
             self._carplay_via_event = self._carplay_via_event or via_event
         else:
+            if self._carplay_since is not None:
+                self._carplay_lost = (self._carplay_since, now)
             self._carplay_since = None
             self._carplay_via_event = False
 

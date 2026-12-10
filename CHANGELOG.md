@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.5
+
+- A CarPlay reconnect within 5 minutes (e.g. phone briefly unplugged) counts as the same drive, so stopping automatically still works.
+
 ## 0.4.4
 
 - CarPlay can now be reported by an iOS Shortcuts automation firing the event `parkster_carplay` (data `{"connected": true}` or `false`). The audio output sensor shows CarPlay only while sound plays and is now optional. See the README for the setup.

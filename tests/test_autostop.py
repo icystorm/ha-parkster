@@ -268,3 +268,39 @@ async def test_carplay_event_disconnect(hass, aioclient_mock, freezer):
     await hass.async_block_till_done()
     await _move(hass, FAR, 12)
     assert not _stopped(aioclient_mock)
+
+
+async def _carplay_event(hass, connected):
+    hass.bus.async_fire("parkster_carplay", {"connected": connected})
+    await hass.async_block_till_done()
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_short_carplay_drop_keeps_drive(hass, aioclient_mock, freezer):
+    """Phone unplugged for a moment 20 min into the drive: still stops."""
+    await _setup(hass, aioclient_mock, "auto")
+    freezer.tick(timedelta(hours=1))
+    await _move(hass, CAR, 0)
+    await _carplay_event(hass, True)
+    freezer.tick(timedelta(minutes=20))
+    await _carplay_event(hass, False)
+    freezer.tick(timedelta(minutes=2))
+    await _carplay_event(hass, True)
+    await _move(hass, FAR, 12)
+    assert _stopped(aioclient_mock)
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_long_carplay_break_asks(hass, aioclient_mock, freezer):
+    """Reconnected 30 min later far from the car: only a question."""
+    _, calls = await _setup(hass, aioclient_mock, "auto")
+    freezer.tick(timedelta(hours=1))
+    await _move(hass, CAR, 0)
+    await _carplay_event(hass, True)
+    freezer.tick(timedelta(minutes=20))
+    await _carplay_event(hass, False)
+    freezer.tick(timedelta(minutes=30))
+    await _carplay_event(hass, True)
+    await _move(hass, FAR, 12)
+    assert not _stopped(aioclient_mock)
+    assert len(_autostop_msgs(calls)) == 1
