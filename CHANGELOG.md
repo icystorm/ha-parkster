@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- Fix: extending a parking set its total duration to the extension (e.g. 15 minutes) instead of adding the minutes. Parkster's API expects the new total duration since check-in.
+
 ## 0.4.0
 
 - Optional: stop the parking when you drive off with CarPlay connected. "Ask" sends a notification with a Stop button, "Automatic" stops by itself if you were at the car shortly before CarPlay connected. Off by default; set it up in the options.

@@ -201,7 +201,7 @@ async def test_extend_running_parking(hass, aioclient_mock, config_entry):
 
     assert _form(_calls(aioclient_mock, "PUT", "/parkings/short-term/555/timeout")[0])[
         "offset"
-    ] == "30"
+    ] == "60"  # new total: 30 min booked + 30 min
     assert response["ends"] == "2024-02-08T14:46:40+00:00"
     assert hass.states.get("sensor.parkster_parking_end").state == "2024-02-08T14:46:40+00:00"
 

@@ -78,7 +78,7 @@ async def test_extend_tap_extends_by_option_and_updates_quietly(
     await hass.async_block_till_done()
 
     put = [c for c in aioclient_mock.mock_calls if c[0].upper() == "PUT"]
-    assert dict(put[0][2])["offset"] == "20"
+    assert dict(put[0][2])["offset"] == "50"  # 30 min booked + 20
     live, push = calls[2], calls[3]
     assert live.data["data"]["when"] == 1707401800 + 20 * 60
     assert push.data["data"]["push"] == {"interruption-level": "passive"}
@@ -182,7 +182,7 @@ async def test_extend_action_defaults_to_option(hass, aioclient_mock, entry_with
     aioclient_mock.put(f"{API}/parkings/short-term/555/timeout", json=_extended(20))
     await hass.services.async_call(DOMAIN, "extend_parking", {}, blocking=True)
     put = [c for c in aioclient_mock.mock_calls if c[0].upper() == "PUT"]
-    assert dict(put[0][2])["offset"] == "20"
+    assert dict(put[0][2])["offset"] == "50"  # 30 min booked + 20
 
 
 async def test_disabled_in_options(hass, aioclient_mock):

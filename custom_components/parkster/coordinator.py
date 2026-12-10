@@ -119,7 +119,15 @@ class ParksterCoordinator(DataUpdateCoordinator[ParksterData]):
 
     async def async_extend(self, parking_id: int, minutes: int) -> dict[str, Any]:
         """Extend a parking and update the entities from the answer."""
-        parking = await self.client.extend_parking(parking_id, minutes)
+        current = next(
+            (p for p in self.data.short_term if p.get("id") == parking_id), None
+        )
+        if current is None:
+            raise ParksterError(f"No running parking {parking_id}")
+        # The API takes the new total duration since check-in, not the minutes
+        # to add (confirmed live: offset 15 on a 50-minute parking cut it to 15).
+        total = round((current["timeoutTime"] - current["checkInTime"]) / 60000)
+        parking = await self.client.extend_parking(parking_id, total + minutes)
         self.apply_parking(parking)
         return parking
 

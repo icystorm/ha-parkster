@@ -120,12 +120,12 @@ class ParksterClient:
             _parking_form(zone_id, fee_zone_id, car_id, payment_account_id, minutes),
         )
 
-    async def extend_parking(self, parking_id: int, minutes: int) -> dict[str, Any]:
-        """Add minutes to a running parking."""
+    async def extend_parking(self, parking_id: int, total_minutes: int) -> dict[str, Any]:
+        """Set the total duration of a running parking, counted from check-in."""
         return await self._request(
             "PUT",
             f"/parkings/short-term/{parking_id}/timeout",
-            {"offset": str(minutes)},
+            {"offset": str(total_minutes)},
         )
 
     async def stop_parking(self, parking_id: int) -> dict[str, Any]:
