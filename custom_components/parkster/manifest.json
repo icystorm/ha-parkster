@@ -1,10 +1,10 @@
 {
   "domain": "parkster",
   "name": "Parkster",
+  "after_dependencies": ["recorder"],
   "codeowners": ["@icystorm"],
   "config_flow": true,
   "dependencies": [],
-  "after_dependencies": ["recorder"],
   "documentation": "https://github.com/icystorm/ha-parkster",
   "integration_type": "service",
   "iot_class": "cloud_polling",
