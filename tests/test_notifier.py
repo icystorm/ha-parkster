@@ -53,7 +53,7 @@ async def test_live_activity_and_push_on_parking(hass, aioclient_mock, entry_wit
     assert live.data["data"]["chronometer"] is True
     assert live.data["data"]["when"] == 1707401800
     assert live.data["data"]["tag"] == f"parkster_live_{entry_id}"
-    assert live.data["message"] == "Ringvägen 10 · ABC123"
+    assert live.data["title"] == "Ringvägen 10 · ABC123"
     assert live.data["data"]["critical_text"].startswith("until ")
 
     actions = push.data["data"]["actions"]

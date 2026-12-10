@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Live Activity shows zone and license plate in the title; the countdown replaces the message line on iOS, so they were hidden before.
+
 ## 0.3.0
 
 - Live Activity on the iPhone while a parking runs: countdown of the remaining time, end time, zone and license plate.

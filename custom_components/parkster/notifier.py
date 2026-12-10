@@ -106,10 +106,13 @@ class ParksterNotifier:
         end_text = dt_util.as_local(end).strftime("%H:%M")
         body = " · ".join(x for x in (zone, plate) if x)
         url = f"/config/integrations/integration/{self.entry.domain}"
+        # With a chronometer the Live Activity shows the countdown in place of
+        # the message, so zone and plate go into the title. The title cannot
+        # change after the start, which is fine: zone and car stay the same.
         self._notify(
             {
-                "title": t["title"],
-                "message": body or t["running"].format(end_text),
+                "title": body or t["title"],
+                "message": t["running"].format(end_text),
                 "data": {
                     "tag": self._live_tag,
                     "live_update": True,
