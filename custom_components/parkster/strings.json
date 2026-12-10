@@ -38,7 +38,7 @@
           "notify_service": "iPhone for Live Activity and notifications",
           "autostop": "Stop parking when driving off",
           "tracker": "Phone location",
-          "audio_sensor": "Phone audio output sensor",
+          "audio_sensor": "Phone audio output sensor (optional)",
           "activity_sensor": "Phone activity sensor (optional)",
           "near_distance": "Distance that counts as at the car",
           "drive_distance": "Distance that counts as driven off"
@@ -48,7 +48,7 @@
           "notify_enabled": "Off = no Live Activity and no notification, even with a phone selected.",
           "autostop": "Needs the activity sensor; CarPlay is used when the phone reports it. Ask = notification with a Stop button. Automatic = stops by itself if CarPlay is connected and you were at the car shortly before, otherwise asks.",
           "tracker": "device_tracker of the phone that connects to CarPlay.",
-          "audio_sensor": "Companion app sensor Audio Output; it reports CarPlay while connected.",
+          "audio_sensor": "Shows CarPlay only while sound plays over CarPlay. The reliable way is a Shortcuts automation that fires the event parkster_carplay, see the README.",
           "activity_sensor": "Companion app sensor Activity; Automotive counts as driving if the location has no speed.",
           "near_distance": "A location this close to where the parking started means you were at the car.",
           "drive_distance": "With CarPlay connected and moving at car speed, this far from the parking spot means you drove off."

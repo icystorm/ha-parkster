@@ -43,13 +43,13 @@ Optional, off by default. Needs an iPhone with the Companion app and CarPlay. In
 
 The parking counts as driven off when all of these hold:
 
-- the audio output is CarPlay,
+- CarPlay is connected (Shortcuts event or audio output sensor),
 - an accurate location (at most 100 m uncertainty) is at least the "driven off" distance (default 300 m) from where the parking started,
 - the phone moves at car speed (at least 4 m/s) or the activity is Automotive.
 
 Sitting in the parked car or walking to it and away again does not count. The start position is the phone's location when the parking started (from the recorder), or the zone's position if none is known.
 
-The Companion app often cannot report CarPlay because iOS gives it no background time. Without CarPlay, you are asked (never stopped automatically) when an accurate location is at least the "driven off" distance from the start, the activity is Automotive, and the phone was within the "at the car" distance of the start in the last 15 minutes.
+Without CarPlay, you are asked (never stopped automatically) when an accurate location is at least the "driven off" distance from the start, the activity is Automotive, and the phone was within the "at the car" distance of the start in the last 15 minutes.
 
 *Ask* sends a notification with a Stop button. *Automatic* stops the parking by itself if the phone was within the "at the car" distance (default 200 m) of the start position shortly before CarPlay connected, and asks otherwise. Each parking is stopped or asked about at most once.
 
@@ -58,9 +58,13 @@ The Companion app often cannot report CarPlay because iOS gives it no background
 1. Open the integration's options and set *Stop parking when driving off* to *Ask* or *Automatic*. Start with *Ask* until you have seen it trigger reliably.
 2. Pick the phone's entities from the Companion app:
    - Phone location: `device_tracker.<phone>`
-   - Audio output sensor: `sensor.<phone>_audio_output` (reports `CarPlay` while connected; this is how CarPlay is detected)
-   - Activity sensor (optional): `sensor.<phone>_activity`
-3. In the Shortcuts app, create a personal automation: *CarPlay* → *Connects* → *Run Immediately*, with the Home Assistant action *Update Sensors*. Without it, iOS sends the location only about every 5 minutes while driving, and the parking is stopped correspondingly later.
+   - Activity sensor: `sensor.<phone>_activity`
+   - Audio output sensor (optional): `sensor.<phone>_audio_output`. It reports `CarPlay` only while sound plays over CarPlay, so it is not enough on its own.
+3. In the Shortcuts app, create two personal automations, each set to *Run Immediately*, with the Home Assistant action *Fire Event*:
+   - *CarPlay* → *Connects*: event `parkster_carplay`, event data `{"connected": true}`
+   - *CarPlay* → *Disconnects*: event `parkster_carplay`, event data `{"connected": false}`
+
+   Add the Home Assistant action *Update Sensors* after *Fire Event* in the first automation, so the location arrives quickly too.
 
 ## Buttons
 

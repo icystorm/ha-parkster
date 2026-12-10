@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4
+
+- CarPlay can now be reported by an iOS Shortcuts automation firing the event `parkster_carplay` (data `{"connected": true}` or `false`). The audio output sensor shows CarPlay only while sound plays and is now optional. See the README for the setup.
+
 ## 0.4.3
 
 - Stop parking when driving off: if the phone does not report CarPlay but the activity is Automotive, you were at the car in the last 15 minutes and are now past the "driven off" distance, you get the question with a Stop button. Without CarPlay the parking is never stopped automatically.

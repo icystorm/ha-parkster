@@ -241,3 +241,30 @@ async def test_no_question_without_carplay_when_not_at_car(hass, aioclient_mock,
     await _move(hass, FAR, None)
     assert not _stopped(aioclient_mock)
     assert not _autostop_msgs(calls)
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_carplay_event_while_audio_shows_speaker(hass, aioclient_mock, freezer):
+    """Live case: Shortcuts updated the sensors, audio output stayed on the speaker."""
+    _, calls = await _setup(hass, aioclient_mock, "auto")
+    freezer.tick(timedelta(hours=1))
+    await _move(hass, CAR, 0)
+    hass.bus.async_fire("parkster_carplay", {"connected": True})
+    await hass.async_block_till_done()
+    assert any(c.data["message"] == "request_location_update" for c in calls)
+    hass.states.async_set(AUDIO, "Built-in Speaker", {"x": 1})
+    hass.states.async_set(AUDIO, "Bluetooth A2DP")
+    await _move(hass, FAR, 12)
+    assert _stopped(aioclient_mock)
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_carplay_event_disconnect(hass, aioclient_mock, freezer):
+    await _setup(hass, aioclient_mock, "auto")
+    freezer.tick(timedelta(hours=1))
+    await _move(hass, CAR, 0)
+    hass.bus.async_fire("parkster_carplay", {"connected": True})
+    hass.bus.async_fire("parkster_carplay", {"connected": "false"})
+    await hass.async_block_till_done()
+    await _move(hass, FAR, 12)
+    assert not _stopped(aioclient_mock)

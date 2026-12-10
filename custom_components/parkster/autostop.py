@@ -1,7 +1,7 @@
 """Stop (or offer to stop) the parking when the user drives away.
 
 All of these must hold to stop automatically:
-1. The phone's audio output is CarPlay.
+1. CarPlay is connected: event EVENT_CARPLAY or the audio output sensor.
 2. A recent position fix (accuracy at most MAX_ACCURACY) lies at least
    `drive_distance` from where the parking started.
 3. The phone is moving like a car: speed attribute of the fix at least
@@ -55,6 +55,10 @@ MAX_ACCURACY = 100  # metres
 MIN_SPEED = 4.0  # m/s, about 14 km/h; walking is about 1.4
 NEAR_WINDOW = timedelta(minutes=15)
 START_LOOKBACK = timedelta(minutes=10)
+# Fired by an iOS Shortcuts automation ("When CarPlay connects/disconnects"
+# -> Home Assistant "Fire Event"), data {"connected": true|false}. The audio
+# output sensor alone misses CarPlay when no sound is playing.
+EVENT_CARPLAY = "parkster_carplay"
 
 Position = tuple[float, float]
 
@@ -154,13 +158,17 @@ class ParksterAutoStop:
         self._start: Position | None = None
         self._last_near: datetime | None = None
         self._carplay_since: datetime | None = None
+        self._carplay_via_event = False
         self._done = False
 
     @callback
     def async_start(self) -> None:
-        if self.mode == AUTOSTOP_OFF or not self.tracker or not self.audio:
+        if self.mode == AUTOSTOP_OFF or not self.tracker:
             return
         self.entry.async_on_unload(self.coordinator.async_add_listener(self._on_data))
+        self.entry.async_on_unload(
+            self.hass.bus.async_listen(EVENT_CARPLAY, self._on_carplay_event)
+        )
         entities = [e for e in (self.tracker, self.audio, self.activity) if e]
         self.entry.async_on_unload(
             async_track_state_change_event(self.hass, entities, self._on_state)
@@ -207,17 +215,39 @@ class ParksterAutoStop:
         new = event.data["new_state"]
 
         if entity_id == self.audio:
-            connected = self._is_carplay(new)
-            if connected and self._carplay_since is None:
-                self._carplay_since = now
-                self._request_location()
-            elif not connected:
-                self._carplay_since = None
+            if self._is_carplay(new):
+                self._set_carplay(True, now, via_event=False)
+            elif not self._carplay_via_event:
+                # The sensor often shows the speaker while CarPlay is
+                # connected, so it only ends what it started itself.
+                self._set_carplay(False, now, via_event=False)
         elif entity_id == self.tracker and self._start is not None:
             if (pos := fix(new)) is not None and distance_m(self._start, pos) <= self.near:
                 self._last_near = now
 
         self._evaluate(now)
+
+    @callback
+    def _on_carplay_event(self, event: Event) -> None:
+        """Event fired by an iOS Shortcuts automation on CarPlay (dis)connect."""
+        connected = event.data.get("connected", True)
+        if isinstance(connected, str):
+            connected = connected.strip().lower() not in ("false", "0", "no", "off")
+        if self._parking_id is None or self._done:
+            return
+        now = dt_util.utcnow()
+        self._set_carplay(bool(connected), now, via_event=True)
+        self._evaluate(now)
+
+    def _set_carplay(self, connected: bool, now: datetime, *, via_event: bool) -> None:
+        if connected:
+            if self._carplay_since is None:
+                self._carplay_since = now
+                self._request_location()
+            self._carplay_via_event = self._carplay_via_event or via_event
+        else:
+            self._carplay_since = None
+            self._carplay_via_event = False
 
     def _is_carplay(self, state: State | None) -> bool:
         return state is not None and state.state.lower() == CARPLAY
