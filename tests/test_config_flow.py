@@ -76,6 +76,8 @@ async def test_reauth(hass, aioclient_mock, config_entry):
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reauth_successful"
     assert config_entry.data["password"] == "new"
+    await hass.async_block_till_done()
+    await hass.config_entries.async_unload(config_entry.entry_id)
 
 
 async def test_reauth_wrong_account(hass, aioclient_mock, config_entry):
