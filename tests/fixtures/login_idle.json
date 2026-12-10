@@ -1,0 +1,10 @@
+{
+  "id": 12345,
+  "email": "user@example.com",
+  "accountType": "PRIVATE",
+  "cars": [{"id": 1, "licenseNbr": "ABC123", "countryCode": "SE", "carPersonalization": {"name": "Volvo"}}],
+  "paymentAccounts": [{"paymentAccountId": "PRIVATE:12345"}],
+  "shortTermParkings": [],
+  "longTermParkings": [],
+  "favoriteZones": []
+}

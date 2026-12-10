@@ -1,0 +1,47 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Sign in with the email and password of your Parkster account.",
+        "data": { "email": "Email", "password": "Password" }
+      },
+      "reauth_confirm": {
+        "description": "Parkster rejected the password for {email}. Enter the current password.",
+        "data": { "password": "Password" }
+      }
+    },
+    "error": {
+      "invalid_auth": "Email or password is wrong.",
+      "cannot_connect": "Cannot reach Parkster.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This Parkster account is already set up.",
+      "reauth_successful": "Password updated.",
+      "wrong_account": "This is a different Parkster account."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "description": "App version sent to Parkster. Only change it if Parkster starts rejecting requests.",
+        "data": { "app_version": "App version" }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "parking_active": { "name": "Parking active" }
+    },
+    "sensor": {
+      "parking_start": { "name": "Parking start" },
+      "parking_end": { "name": "Parking end" },
+      "remaining_time": { "name": "Remaining time" },
+      "zone": { "name": "Parking zone" },
+      "car": { "name": "Parked car" },
+      "cost": { "name": "Parking cost" },
+      "long_term_parkings": { "name": "Long-term parkings" },
+      "cars": { "name": "Cars" }
+    }
+  }
+}

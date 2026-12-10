@@ -1,0 +1,47 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Melde dich mit E-Mail und Passwort deines Parkster-Kontos an.",
+        "data": { "email": "E-Mail", "password": "Passwort" }
+      },
+      "reauth_confirm": {
+        "description": "Parkster hat das Passwort für {email} abgelehnt. Gib das aktuelle Passwort ein.",
+        "data": { "password": "Passwort" }
+      }
+    },
+    "error": {
+      "invalid_auth": "E-Mail oder Passwort ist falsch.",
+      "cannot_connect": "Parkster ist nicht erreichbar.",
+      "unknown": "Unerwarteter Fehler."
+    },
+    "abort": {
+      "already_configured": "Dieses Parkster-Konto ist bereits eingerichtet.",
+      "reauth_successful": "Passwort aktualisiert.",
+      "wrong_account": "Das ist ein anderes Parkster-Konto."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "description": "App-Version, die an Parkster gesendet wird. Nur ändern, wenn Parkster Anfragen ablehnt.",
+        "data": { "app_version": "App-Version" }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "parking_active": { "name": "Parken aktiv" }
+    },
+    "sensor": {
+      "parking_start": { "name": "Parkbeginn" },
+      "parking_end": { "name": "Parkende" },
+      "remaining_time": { "name": "Restzeit" },
+      "zone": { "name": "Parkzone" },
+      "car": { "name": "Geparktes Fahrzeug" },
+      "cost": { "name": "Parkkosten" },
+      "long_term_parkings": { "name": "Langzeitparken" },
+      "cars": { "name": "Fahrzeuge" }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "id": 12345,
+  "email": "user@example.com",
+  "accountType": "PRIVATE",
+  "cars": [
+    {"id": 1, "licenseNbr": "ABC123", "countryCode": "SE", "carPersonalization": {"name": "Volvo"}},
+    {"id": 2, "licenseNbr": "XYZ789", "countryCode": "SE", "carPersonalization": {"name": ""}}
+  ],
+  "paymentAccounts": [{"paymentAccountId": "PRIVATE:12345"}],
+  "shortTermParkings": [
+    {
+      "id": 555,
+      "parkingZone": {
+        "id": 17429, "name": "Ringvägen 10", "zoneCode": "80500",
+        "city": {"name": "Stockholm"}, "latitude": 59.31, "longitude": 18.07,
+        "feeZone": {"id": 9, "currency": {"code": "SEK", "symbol": "kr"}, "parkingFees": []}
+      },
+      "car": {"id": 1, "licenseNbr": "ABC123", "countryCode": "SE", "carPersonalization": {"name": "Volvo"}},
+      "checkInTime": 1707400000000,
+      "timeoutTime": 1707401800000,
+      "cost": 15.0,
+      "totalCost": 17.5,
+      "currency": {"code": "SEK", "symbol": "kr"}
+    }
+  ],
+  "longTermParkings": [
+    {"id": 777, "car": {"id": 2, "licenseNbr": "XYZ789"}}
+  ],
+  "favoriteZones": []
+}
