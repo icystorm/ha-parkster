@@ -100,11 +100,19 @@ def _car_id(coordinator: ParksterCoordinator, plate: str | None) -> int:
 
 
 def _payment_account(coordinator: ParksterCoordinator, given: str | None) -> str:
-    if given:
-        return given
+    """Accept a full ID (PRIVATE:123) or a type (private, at_work)."""
     accounts = coordinator.data.account.get("paymentAccounts") or []
-    if accounts and accounts[0].get("paymentAccountId"):
-        return accounts[0]["paymentAccountId"]
+    if given:
+        for acc in accounts:
+            if given.upper() in (acc.get("paymentAccountId", "").upper(), str(acc.get("type", "")).upper()):
+                return acc["paymentAccountId"]
+        if ":" in given:
+            return given
+        raise ServiceValidationError(f"No payment account {given} in the account")
+    private = [a for a in accounts if a.get("type") == "PRIVATE"]
+    for acc in private or accounts:
+        if acc.get("paymentAccountId"):
+            return acc["paymentAccountId"]
     return f"PRIVATE:{coordinator.data.account['id']}"
 
 
@@ -117,8 +125,14 @@ async def _zone(
     code: str | None = data.get(ATTR_ZONE_CODE)
 
     if zone_id is None and code:
-        favorites = coordinator.data.account.get("favoriteZones") or []
-        zone_id = next((z["id"] for z in favorites if z.get("zoneCode") == code), None)
+        account = coordinator.data.account
+        favorites = [
+            f.get("parkingZone") or {} for f in account.get("favorites") or []
+        ] + list(account.get("favoriteZones") or [])
+        zone_id = next(
+            (z["id"] for z in favorites if z.get("zoneCode") == code and "id" in z),
+            None,
+        )
     if zone_id is None and code:
         lat = data.get(ATTR_LATITUDE, hass.config.latitude)
         lon = data.get(ATTR_LONGITUDE, hass.config.longitude)

@@ -32,6 +32,13 @@ def _zone(p: dict[str, Any] | None) -> dict[str, Any]:
     return (p or {}).get("parkingZone") or {}
 
 
+def _city(zone: dict[str, Any]) -> str | None:
+    # The account response sends the city as a plain string; other clients
+    # see an object with a name.
+    city = zone.get("city")
+    return city.get("name") if isinstance(city, dict) else city
+
+
 def _car(p: dict[str, Any] | None) -> dict[str, Any]:
     return (p or {}).get("car") or {}
 
@@ -58,7 +65,7 @@ def _zone_attrs(data: ParksterData) -> dict[str, Any]:
     zone = _zone(data.current)
     return {
         "zone_code": zone.get("zoneCode"),
-        "city": (zone.get("city") or {}).get("name"),
+        "city": _city(zone),
         "latitude": zone.get("latitude"),
         "longitude": zone.get("longitude"),
         "parkings": [_summary(p) for p in data.short_term],
@@ -74,6 +81,31 @@ def _cars(data: ParksterData) -> list[dict[str, Any]]:
         }
         for c in data.account.get("cars") or []
     ]
+
+
+def _favorites(account: dict[str, Any]) -> list[dict[str, Any]]:
+    """Saved zones; the live API calls them "favorites", older clients "favoriteZones"."""
+    result = []
+    for fav in account.get("favorites") or []:
+        zone = fav.get("parkingZone") or {}
+        result.append(
+            {
+                "zone_id": zone.get("id"),
+                "zone_code": zone.get("zoneCode"),
+                "zone": zone.get("name"),
+                "city": _city(zone),
+            }
+        )
+    for zone in account.get("favoriteZones") or []:
+        result.append(
+            {
+                "zone_id": zone.get("id"),
+                "zone_code": zone.get("zoneCode"),
+                "zone": zone.get("name"),
+                "city": _city(zone),
+            }
+        )
+    return result
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -134,6 +166,12 @@ SENSORS: tuple[ParksterSensorDescription, ...] = (
                 for p in d.long_term
             ]
         },
+    ),
+    ParksterSensorDescription(
+        key="favorite_zones",
+        translation_key="favorite_zones",
+        value_fn=lambda d: len(_favorites(d.account)),
+        attrs_fn=lambda d: {"zones": _favorites(d.account)},
     ),
     ParksterSensorDescription(
         key="cars",

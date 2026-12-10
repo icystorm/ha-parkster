@@ -26,6 +26,8 @@ On older versions with standalone HACS: HACS → three-dot menu → *Custom repo
 | `sensor.parkster_parking_cost` | Current cost |
 | `sensor.parkster_long_term_parkings` | Number of long-term/resident parkings |
 | `sensor.parkster_cars` | Number of saved cars, list as attribute |
+| `sensor.parkster_favorite_zones` | Saved zones with zone code and city |
+| `binary_sensor.parkster_account_blocked` | On if Parkster reports the account as blocked (diagnostic) |
 
 If several parkings run at once, the sensors show the one that ends first. The zone sensor lists all of them in its `parkings` attribute.
 
@@ -38,7 +40,7 @@ If several parkings run at once, the sensors show the one that ends first. The z
 | `parkster.stop_parking` | Ends the running parking. |
 | `parkster.estimate_cost` | Returns the probable cost without parking. |
 
-`parking_id` is only needed when several parkings run. All actions except `estimate_cost` can also return the resulting parking.
+`payment_account_id` takes a full ID (`PRIVATE:123`) or a type (`private`, `at_work`); the default is the private account. `parking_id` is only needed when several parkings run. All actions except `estimate_cost` can also return the resulting parking.
 
 Example: a reminder 15 minutes before the parking ends.
 

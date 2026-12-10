@@ -21,7 +21,17 @@ TO_REDACT = {
     "ssn",
     "personalNumber",
     "address",
+    "humanReadableIdentifier",
 }
+
+
+def _strip_favorite_names(account: dict[str, Any]) -> dict[str, Any]:
+    """Favourites carry nicknames the user chose, often people's names."""
+    favorites = [
+        {**fav, "name": "**REDACTED**"} if fav.get("name") else fav
+        for fav in account.get("favorites") or []
+    ]
+    return {**account, "favorites": favorites} if favorites else account
 
 
 async def async_get_config_entry_diagnostics(
@@ -31,5 +41,7 @@ async def async_get_config_entry_diagnostics(
     return {
         "entry": async_redact_data(dict(entry.data), TO_REDACT),
         "options": dict(entry.options),
-        "account": async_redact_data(entry.runtime_data.data.account, TO_REDACT),
+        "account": async_redact_data(
+            _strip_favorite_names(entry.runtime_data.data.account), TO_REDACT
+        ),
     }

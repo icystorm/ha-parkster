@@ -1,0 +1,29 @@
+{
+  "id": 5000001,
+  "email": "user@example.com",
+  "serverTime": 1796893377594,
+  "country": {"id": 1, "code": "SE"},
+  "cars": [
+    {"licenseNbr": "AB1234", "id": 3000001, "carPersonalization": {"name": null, "color": "#DD2211", "modelId": 5}, "countryCode": "DE", "region": {"code": "A", "name": "Augsburg"}, "automaticNumberPlateRecognitionActivated": false},
+    {"licenseNbr": "XYZ789", "id": 11000001, "carPersonalization": {"name": "Volkswagen Tiguan", "color": "#646464", "modelId": 3}, "countryCode": "SE", "automaticNumberPlateRecognitionActivated": true}
+  ],
+  "paymentAccounts": [
+    {"paymentAccountId": "PRIVATE:5000001", "type": "PRIVATE", "id": 5000001, "supportedProductCategories": ["PARKING", "EV_CHARGING"], "capabilities": ["Parking", "EvCharging"], "selectedArrearsPaymentMethod": {"type": "CreditCard", "name": "Konto- eller kreditkort", "description": "", "selected": true, "humanReadableIdentifier": "1234"}},
+    {"paymentAccountId": "AT_WORK:170001", "type": "AT_WORK", "id": 170001, "name": "Example AB", "supportedProductCategories": ["PARKING"], "capabilities": ["Parking"], "selectedArrearsPaymentMethod": {"type": "FuelCard", "name": "Drivmedelskort", "description": "", "selected": true, "humanReadableIdentifier": null}}
+  ],
+  "shortTermParkings": [],
+  "longTermParkings": [],
+  "pendingParkingSpotReservations": [],
+  "favorites": [
+    {"id": 1, "name": null, "parkingZone": {"id": 3452, "name": "Taxa 3", "address": "Example street 1", "zoneCode": "3", "city": "Stockholm"}, "discontinued": false},
+    {"id": 2, "name": "Anna", "parkingZone": {"id": 21438, "name": "Rissne zon E", "address": null, "zoneCode": "8465", "city": "Sundbyberg"}, "discontinued": false}
+  ],
+  "plus": {"status": "NO_PLUS"},
+  "chargeSessions": [],
+  "directPaymentMethods": null,
+  "driverAccountType": "Legacy",
+  "capabilities": ["AtWork", "Business", "MyPages", "AutomaticNumberPlateRecognition"],
+  "paymentModel": {"preference": "Arrears"},
+  "blocked": false,
+  "queues": []
+}

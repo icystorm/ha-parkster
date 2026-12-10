@@ -41,6 +41,9 @@
     "binary_sensor": {
       "parking_active": {
         "name": "Parken aktiv"
+      },
+      "account_blocked": {
+        "name": "Konto gesperrt"
       }
     },
     "sensor": {
@@ -67,6 +70,9 @@
       },
       "cars": {
         "name": "Fahrzeuge"
+      },
+      "favorite_zones": {
+        "name": "Favorisierte Zonen"
       }
     }
   },
@@ -97,7 +103,7 @@
         },
         "payment_account_id": {
           "name": "Zahlungskonto",
-          "description": "Standard: erstes Zahlungskonto."
+          "description": "Zahlungskonto-ID oder Typ, z. B. private oder at_work. Standard: privat."
         },
         "latitude": {
           "name": "Breitengrad",
@@ -167,7 +173,7 @@
         },
         "payment_account_id": {
           "name": "Zahlungskonto",
-          "description": "Standard: erstes Zahlungskonto."
+          "description": "Zahlungskonto-ID oder Typ, z. B. private oder at_work. Standard: privat."
         },
         "latitude": {
           "name": "Breitengrad",

@@ -41,6 +41,9 @@
     "binary_sensor": {
       "parking_active": {
         "name": "Parking active"
+      },
+      "account_blocked": {
+        "name": "Account blocked"
       }
     },
     "sensor": {
@@ -67,6 +70,9 @@
       },
       "cars": {
         "name": "Cars"
+      },
+      "favorite_zones": {
+        "name": "Favorite zones"
       }
     }
   },
@@ -97,7 +103,7 @@
         },
         "payment_account_id": {
           "name": "Payment account",
-          "description": "Defaults to the first payment account."
+          "description": "Payment account ID or type, e.g. private or at_work. Defaults to private."
         },
         "latitude": {
           "name": "Latitude",
@@ -167,7 +173,7 @@
         },
         "payment_account_id": {
           "name": "Payment account",
-          "description": "Defaults to the first payment account."
+          "description": "Payment account ID or type, e.g. private or at_work. Defaults to private."
         },
         "latitude": {
           "name": "Latitude",
