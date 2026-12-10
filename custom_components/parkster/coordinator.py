@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 import logging
 from typing import Any
 
@@ -11,9 +11,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .api import ParksterAuthError, ParksterClient, ParksterError
-from .const import DOMAIN, SCAN_INTERVAL_IDLE, SCAN_INTERVAL_PARKING
+from .const import DOMAIN, END_GRACE, MIN_SCAN_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -44,21 +45,27 @@ class ParksterData:
 
 
 class ParksterCoordinator(DataUpdateCoordinator[ParksterData]):
-    """Fetches /people/login; polls faster while a parking is running."""
+    """Fetches /people/login as rarely as possible."""
 
     config_entry: ParksterConfigEntry
 
     def __init__(
-        self, hass: HomeAssistant, entry: ParksterConfigEntry, client: ParksterClient
+        self,
+        hass: HomeAssistant,
+        entry: ParksterConfigEntry,
+        client: ParksterClient,
+        idle_interval: timedelta,
     ) -> None:
         super().__init__(
             hass,
             _LOGGER,
             config_entry=entry,
             name=DOMAIN,
-            update_interval=SCAN_INTERVAL_IDLE,
+            update_interval=idle_interval,
         )
         self.client = client
+        self.idle_interval = idle_interval
+        self.zone_cache: dict[int, dict[str, Any]] = {}
 
     async def _async_update_data(self) -> ParksterData:
         try:
@@ -73,7 +80,26 @@ class ParksterCoordinator(DataUpdateCoordinator[ParksterData]):
             short_term=list(account.get("shortTermParkings") or []),
             long_term=list(account.get("longTermParkings") or []),
         )
-        self.update_interval = (
-            SCAN_INTERVAL_PARKING if data.short_term else SCAN_INTERVAL_IDLE
-        )
+        self._schedule_next(data)
         return data
+
+    def _schedule_next(self, data: ParksterData) -> None:
+        """Poll right after the current parking ends, otherwise at the idle rate."""
+        interval = self.idle_interval
+        if data.current and (end := ms_to_datetime(data.current.get("timeoutTime"))):
+            until_end = end + END_GRACE - dt_util.utcnow()
+            interval = max(MIN_SCAN_INTERVAL, min(interval, until_end))
+        self.update_interval = interval
+
+    def apply_parking(self, parking: dict[str, Any], *, ended: bool = False) -> None:
+        """Merge a parking returned by an action, saving a poll."""
+        data = self.data
+        others = [p for p in data.short_term if p.get("id") != parking.get("id")]
+        short_term = others if ended else [*others, parking]
+        new = ParksterData(
+            account={**data.account, "shortTermParkings": short_term},
+            short_term=short_term,
+            long_term=data.long_term,
+        )
+        self._schedule_next(new)
+        self.async_set_updated_data(new)

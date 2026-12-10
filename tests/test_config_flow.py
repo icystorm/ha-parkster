@@ -3,11 +3,15 @@
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.parkster.const import CONF_APP_VERSION, DOMAIN
+from custom_components.parkster.const import (
+    CONF_APP_VERSION,
+    CONF_SCAN_INTERVAL,
+    DOMAIN,
+)
 
 from .conftest import LOGIN_URL, load
 
-USER = {"email": "user@example.com", "password": "secret"}
+USER = {"username": "user@example.com", "password": "secret"}
 
 
 async def test_user_flow_success(hass, aioclient_mock):
@@ -94,10 +98,23 @@ async def test_options_flow(hass, aioclient_mock, config_entry):
 
     result = await hass.config_entries.options.async_init(config_entry.entry_id)
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {CONF_APP_VERSION: "800"}
+        result["flow_id"], {CONF_SCAN_INTERVAL: 30, CONF_APP_VERSION: "800"}
     )
     await hass.async_block_till_done()
 
-    assert config_entry.options == {CONF_APP_VERSION: "800"}
+    assert config_entry.options == {CONF_SCAN_INTERVAL: 30, CONF_APP_VERSION: "800"}
+    assert config_entry.runtime_data.update_interval.total_seconds() == 30 * 60
     _, url, _, _ = aioclient_mock.mock_calls[-1]
     assert url.query["version"] == "800"
+
+
+async def test_phone_number_spaces_removed(hass, aioclient_mock):
+    aioclient_mock.get(LOGIN_URL, json=load("login_idle.json"))
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"username": "070 123 45 67", "password": "pw"}
+    )
+    assert result["data"]["username"] == "0701234567"
+    assert result["title"] == "0701234567"

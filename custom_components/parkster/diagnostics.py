@@ -5,13 +5,14 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
-from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
+from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 
 from .coordinator import ParksterConfigEntry
 
 TO_REDACT = {
     CONF_EMAIL,
+    CONF_USERNAME,
     CONF_PASSWORD,
     "licenseNbr",
     "phoneNumber",

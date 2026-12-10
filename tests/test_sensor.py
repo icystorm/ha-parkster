@@ -59,8 +59,8 @@ async def test_active_parking(hass, aioclient_mock, config_entry):
     assert long_term.attributes["parkings"] == [{"id": 777, "license_plate": "XYZ789"}]
     assert hass.states.get("sensor.parkster_cars").state == "2"
 
-    coordinator = config_entry.runtime_data
-    assert coordinator.update_interval == timedelta(minutes=1)
+    # Ends 16:40 min from now; that is past the 15 min idle interval.
+    assert config_entry.runtime_data.update_interval == timedelta(minutes=15)
 
 
 async def test_no_parking(hass, aioclient_mock, config_entry):
@@ -78,7 +78,31 @@ async def test_no_parking(hass, aioclient_mock, config_entry):
     ):
         assert hass.states.get(entity).state == STATE_UNKNOWN, entity
     assert hass.states.get("sensor.parkster_long_term_parkings").state == "0"
-    assert config_entry.runtime_data.update_interval == timedelta(minutes=5)
+    assert config_entry.runtime_data.update_interval == timedelta(minutes=15)
+
+
+@pytest.mark.freeze_time("2024-02-08T14:13:40+00:00")
+async def test_poll_right_after_parking_end(hass, aioclient_mock, config_entry):
+    """Ends in 3 min: next poll 30 s after the end, not at the idle rate."""
+    aioclient_mock.get(LOGIN_URL, json=load("login_parking.json"))
+    await _setup(hass, config_entry)
+    assert config_entry.runtime_data.update_interval == timedelta(minutes=3, seconds=30)
+
+
+async def test_remaining_time_counts_down_without_polling(
+    hass, aioclient_mock, config_entry, freezer: FrozenDateTimeFactory
+):
+    freezer.move_to(NOW)
+    aioclient_mock.get(LOGIN_URL, json=load("login_parking.json"))
+    await _setup(hass, config_entry)
+    assert hass.states.get("sensor.parkster_remaining_time").state == "16"
+
+    freezer.tick(timedelta(minutes=5))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    assert hass.states.get("sensor.parkster_remaining_time").state == "11"
+    assert aioclient_mock.call_count == 1
 
 
 async def test_earliest_ending_parking_is_shown(hass, aioclient_mock, config_entry):
@@ -114,18 +138,19 @@ async def test_setup_retry_when_unreachable(hass, aioclient_mock, config_entry):
 async def test_parking_ends_switches_to_idle(
     hass, aioclient_mock, config_entry, freezer: FrozenDateTimeFactory
 ):
+    freezer.move_to(NOW)
     aioclient_mock.get(LOGIN_URL, json=load("login_parking.json"))
     await _setup(hass, config_entry)
     assert hass.states.get("binary_sensor.parkster_parking_active").state == STATE_ON
 
     aioclient_mock.clear_requests()
     aioclient_mock.get(LOGIN_URL, json=load("login_idle.json"))
-    freezer.tick(timedelta(minutes=1))
+    freezer.tick(timedelta(minutes=15))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
 
     assert hass.states.get("binary_sensor.parkster_parking_active").state == STATE_OFF
-    assert config_entry.runtime_data.update_interval == timedelta(minutes=5)
+    assert config_entry.runtime_data.update_interval == timedelta(minutes=15)
 
 
 async def test_entities_unavailable_on_error(
@@ -136,7 +161,7 @@ async def test_entities_unavailable_on_error(
 
     aioclient_mock.clear_requests()
     aioclient_mock.get(LOGIN_URL, status=500)
-    freezer.tick(timedelta(minutes=5))
+    freezer.tick(timedelta(minutes=15))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
 

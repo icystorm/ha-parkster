@@ -2,16 +2,21 @@
   "config": {
     "step": {
       "user": {
-        "description": "Melde dich mit E-Mail und Passwort deines Parkster-Kontos an.",
-        "data": { "email": "E-Mail", "password": "Passwort" }
+        "description": "Melde dich so an wie in der Parkster-App: E-Mail oder Telefonnummer und Passwort.",
+        "data": {
+          "username": "E-Mail oder Telefonnummer",
+          "password": "Passwort"
+        }
       },
       "reauth_confirm": {
-        "description": "Parkster hat das Passwort für {email} abgelehnt. Gib das aktuelle Passwort ein.",
-        "data": { "password": "Passwort" }
+        "description": "Parkster hat das Passwort für {username} abgelehnt. Gib das aktuelle Passwort ein.",
+        "data": {
+          "password": "Passwort"
+        }
       }
     },
     "error": {
-      "invalid_auth": "E-Mail oder Passwort ist falsch.",
+      "invalid_auth": "Benutzername oder Passwort ist falsch.",
       "cannot_connect": "Parkster ist nicht erreichbar.",
       "unknown": "Unerwarteter Fehler."
     },
@@ -24,24 +29,155 @@
   "options": {
     "step": {
       "init": {
-        "description": "App-Version, die an Parkster gesendet wird. Nur ändern, wenn Parkster Anfragen ablehnt.",
-        "data": { "app_version": "App-Version" }
+        "description": "Abfrageintervall ohne laufendes Parken. Während eines Parkvorgangs wird kurz nach dem Ende abgefragt. Die App-Version nur ändern, wenn Parkster Anfragen ablehnt.",
+        "data": {
+          "scan_interval": "Abfrageintervall (Minuten)",
+          "app_version": "App-Version"
+        }
       }
     }
   },
   "entity": {
     "binary_sensor": {
-      "parking_active": { "name": "Parken aktiv" }
+      "parking_active": {
+        "name": "Parken aktiv"
+      }
     },
     "sensor": {
-      "parking_start": { "name": "Parkbeginn" },
-      "parking_end": { "name": "Parkende" },
-      "remaining_time": { "name": "Restzeit" },
-      "zone": { "name": "Parkzone" },
-      "car": { "name": "Geparktes Fahrzeug" },
-      "cost": { "name": "Parkkosten" },
-      "long_term_parkings": { "name": "Langzeitparken" },
-      "cars": { "name": "Fahrzeuge" }
+      "parking_start": {
+        "name": "Parkbeginn"
+      },
+      "parking_end": {
+        "name": "Parkende"
+      },
+      "remaining_time": {
+        "name": "Restzeit"
+      },
+      "zone": {
+        "name": "Parkzone"
+      },
+      "car": {
+        "name": "Geparktes Fahrzeug"
+      },
+      "cost": {
+        "name": "Parkkosten"
+      },
+      "long_term_parkings": {
+        "name": "Langzeitparken"
+      },
+      "cars": {
+        "name": "Fahrzeuge"
+      }
+    }
+  },
+  "services": {
+    "start_parking": {
+      "name": "Parken starten",
+      "description": "Startet ein Kurzzeitparken. Kostet Geld.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Parkster-Konto",
+          "description": "Nur nötig bei mehreren Konten."
+        },
+        "zone_code": {
+          "name": "Zonencode",
+          "description": "Code vom Parkschild."
+        },
+        "zone_id": {
+          "name": "Zonen-ID",
+          "description": "Interne Parkster-Zonen-ID statt Zonencode."
+        },
+        "license_plate": {
+          "name": "Kennzeichen",
+          "description": "Nötig bei mehr als einem Fahrzeug."
+        },
+        "duration": {
+          "name": "Dauer",
+          "description": "Minuten."
+        },
+        "payment_account_id": {
+          "name": "Zahlungskonto",
+          "description": "Standard: erstes Zahlungskonto."
+        },
+        "latitude": {
+          "name": "Breitengrad",
+          "description": "Wo der Zonencode gesucht wird. Standard: Zuhause."
+        },
+        "longitude": {
+          "name": "Längengrad",
+          "description": "Siehe Breitengrad."
+        }
+      }
+    },
+    "extend_parking": {
+      "name": "Parken verlängern",
+      "description": "Verlängert das laufende Parken. Kostet Geld.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Parkster-Konto",
+          "description": "Nur nötig bei mehreren Konten."
+        },
+        "parking_id": {
+          "name": "Parkvorgang-ID",
+          "description": "Nur nötig, wenn mehrere Parkvorgänge laufen."
+        },
+        "duration": {
+          "name": "Dauer",
+          "description": "Minuten, die dazukommen."
+        }
+      }
+    },
+    "stop_parking": {
+      "name": "Parken beenden",
+      "description": "Beendet das laufende Parken.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Parkster-Konto",
+          "description": "Nur nötig bei mehreren Konten."
+        },
+        "parking_id": {
+          "name": "Parkvorgang-ID",
+          "description": "Nur nötig, wenn mehrere Parkvorgänge laufen."
+        }
+      }
+    },
+    "estimate_cost": {
+      "name": "Kosten schätzen",
+      "description": "Gibt die voraussichtlichen Kosten zurück, ohne zu parken.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Parkster-Konto",
+          "description": "Nur nötig bei mehreren Konten."
+        },
+        "zone_code": {
+          "name": "Zonencode",
+          "description": "Code vom Parkschild."
+        },
+        "zone_id": {
+          "name": "Zonen-ID",
+          "description": "Interne Parkster-Zonen-ID statt Zonencode."
+        },
+        "license_plate": {
+          "name": "Kennzeichen",
+          "description": "Nötig bei mehr als einem Fahrzeug."
+        },
+        "duration": {
+          "name": "Dauer",
+          "description": "Minuten."
+        },
+        "payment_account_id": {
+          "name": "Zahlungskonto",
+          "description": "Standard: erstes Zahlungskonto."
+        },
+        "latitude": {
+          "name": "Breitengrad",
+          "description": "Wo der Zonencode gesucht wird. Standard: Zuhause."
+        },
+        "longitude": {
+          "name": "Längengrad",
+          "description": "Siehe Breitengrad."
+        }
+      }
     }
   }
 }

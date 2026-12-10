@@ -2,16 +2,21 @@
   "config": {
     "step": {
       "user": {
-        "description": "Sign in with the email and password of your Parkster account.",
-        "data": { "email": "Email", "password": "Password" }
+        "description": "Sign in as in the Parkster app: email or phone number and password.",
+        "data": {
+          "username": "Email or phone number",
+          "password": "Password"
+        }
       },
       "reauth_confirm": {
-        "description": "Parkster rejected the password for {email}. Enter the current password.",
-        "data": { "password": "Password" }
+        "description": "Parkster rejected the password for {username}. Enter the current password.",
+        "data": {
+          "password": "Password"
+        }
       }
     },
     "error": {
-      "invalid_auth": "Email or password is wrong.",
+      "invalid_auth": "Username or password is wrong.",
       "cannot_connect": "Cannot reach Parkster.",
       "unknown": "Unexpected error."
     },
@@ -24,24 +29,155 @@
   "options": {
     "step": {
       "init": {
-        "description": "App version sent to Parkster. Only change it if Parkster starts rejecting requests.",
-        "data": { "app_version": "App version" }
+        "description": "Polling interval while no parking runs. During a parking, Parkster is polled right after it ends. Only change the app version if Parkster starts rejecting requests.",
+        "data": {
+          "scan_interval": "Polling interval (minutes)",
+          "app_version": "App version"
+        }
       }
     }
   },
   "entity": {
     "binary_sensor": {
-      "parking_active": { "name": "Parking active" }
+      "parking_active": {
+        "name": "Parking active"
+      }
     },
     "sensor": {
-      "parking_start": { "name": "Parking start" },
-      "parking_end": { "name": "Parking end" },
-      "remaining_time": { "name": "Remaining time" },
-      "zone": { "name": "Parking zone" },
-      "car": { "name": "Parked car" },
-      "cost": { "name": "Parking cost" },
-      "long_term_parkings": { "name": "Long-term parkings" },
-      "cars": { "name": "Cars" }
+      "parking_start": {
+        "name": "Parking start"
+      },
+      "parking_end": {
+        "name": "Parking end"
+      },
+      "remaining_time": {
+        "name": "Remaining time"
+      },
+      "zone": {
+        "name": "Parking zone"
+      },
+      "car": {
+        "name": "Parked car"
+      },
+      "cost": {
+        "name": "Parking cost"
+      },
+      "long_term_parkings": {
+        "name": "Long-term parkings"
+      },
+      "cars": {
+        "name": "Cars"
+      }
+    }
+  },
+  "services": {
+    "start_parking": {
+      "name": "Start parking",
+      "description": "Starts a short-term parking. Costs money.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Parkster account",
+          "description": "Only needed with more than one account."
+        },
+        "zone_code": {
+          "name": "Zone code",
+          "description": "Code from the parking sign."
+        },
+        "zone_id": {
+          "name": "Zone ID",
+          "description": "Internal Parkster zone ID, instead of the zone code."
+        },
+        "license_plate": {
+          "name": "License plate",
+          "description": "Needed when the account has more than one car."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "Minutes."
+        },
+        "payment_account_id": {
+          "name": "Payment account",
+          "description": "Defaults to the first payment account."
+        },
+        "latitude": {
+          "name": "Latitude",
+          "description": "Where to look for the zone code. Defaults to home."
+        },
+        "longitude": {
+          "name": "Longitude",
+          "description": "See latitude."
+        }
+      }
+    },
+    "extend_parking": {
+      "name": "Extend parking",
+      "description": "Adds minutes to the running parking. Costs money.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Parkster account",
+          "description": "Only needed with more than one account."
+        },
+        "parking_id": {
+          "name": "Parking ID",
+          "description": "Only needed when several parkings run."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "Minutes to add."
+        }
+      }
+    },
+    "stop_parking": {
+      "name": "Stop parking",
+      "description": "Ends the running parking.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Parkster account",
+          "description": "Only needed with more than one account."
+        },
+        "parking_id": {
+          "name": "Parking ID",
+          "description": "Only needed when several parkings run."
+        }
+      }
+    },
+    "estimate_cost": {
+      "name": "Estimate cost",
+      "description": "Returns the probable cost of a parking without starting it.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Parkster account",
+          "description": "Only needed with more than one account."
+        },
+        "zone_code": {
+          "name": "Zone code",
+          "description": "Code from the parking sign."
+        },
+        "zone_id": {
+          "name": "Zone ID",
+          "description": "Internal Parkster zone ID, instead of the zone code."
+        },
+        "license_plate": {
+          "name": "License plate",
+          "description": "Needed when the account has more than one car."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "Minutes."
+        },
+        "payment_account_id": {
+          "name": "Payment account",
+          "description": "Defaults to the first payment account."
+        },
+        "latitude": {
+          "name": "Latitude",
+          "description": "Where to look for the zone code. Defaults to home."
+        },
+        "longitude": {
+          "name": "Longitude",
+          "description": "See latitude."
+        }
+      }
     }
   }
 }

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -12,8 +13,9 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
 )
 from homeassistant.const import UnitOfTime
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from .coordinator import ParksterConfigEntry, ParksterData, ms_to_datetime
@@ -161,6 +163,21 @@ class ParksterSensor(ParksterEntity, SensorEntity):
     def __init__(self, coordinator, description: ParksterSensorDescription) -> None:
         super().__init__(coordinator, description.key)
         self.entity_description = description
+
+    async def async_added_to_hass(self) -> None:
+        """Count the remaining time down locally instead of polling."""
+        await super().async_added_to_hass()
+        if self.entity_description.key == "remaining_time":
+            self.async_on_remove(
+                async_track_time_interval(
+                    self.hass, self._tick, timedelta(minutes=1)
+                )
+            )
+
+    @callback
+    def _tick(self, _now: datetime) -> None:
+        if self.coordinator.data.current is not None:
+            self.async_write_ha_state()
 
     @property
     def native_value(self) -> Any:

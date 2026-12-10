@@ -28,5 +28,5 @@ def config_entry() -> MockConfigEntry:
         domain=DOMAIN,
         unique_id="12345",
         title="user@example.com",
-        data={"email": "user@example.com", "password": "secret"},
+        data={"username": "user@example.com", "password": "secret"},
     )

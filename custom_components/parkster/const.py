@@ -15,5 +15,13 @@ PLATFORM = "android"
 PLATFORM_VERSION = "36"
 LOCALE = "sv_SE"
 
-SCAN_INTERVAL_IDLE = timedelta(minutes=5)
-SCAN_INTERVAL_PARKING = timedelta(minutes=1)
+# Polling is kept low on purpose: every poll is a full login. While a parking
+# runs, the next poll is scheduled shortly after its planned end instead of
+# polling every minute; the remaining time is counted down locally.
+CONF_SCAN_INTERVAL = "scan_interval"
+DEFAULT_SCAN_INTERVAL = 15  # minutes
+MIN_SCAN_INTERVAL = timedelta(minutes=1)
+END_GRACE = timedelta(seconds=30)
+
+# Radius in metres used when looking up a zone code around a position.
+ZONE_SEARCH_RADIUS = 2000

@@ -25,12 +25,12 @@ class ParksterClient:
     def __init__(
         self,
         session: aiohttp.ClientSession,
-        email: str,
+        username: str,
         password: str,
         app_version: str = DEFAULT_APP_VERSION,
     ) -> None:
         self._session = session
-        token = base64.b64encode(f"{email}:{password}".encode()).decode()
+        token = base64.b64encode(f"{username}:{password}".encode()).decode()
         self._headers = {"Accept": "application/json", "Authorization": f"Basic {token}"}
         self._app_version = app_version
 
@@ -72,6 +72,94 @@ class ParksterClient:
     async def login(self) -> dict[str, Any]:
         """Return the account object: cars, payment accounts and parkings."""
         return await self._request("GET", "/people/login")
+
+    async def get_zone(self, zone_id: int) -> dict[str, Any]:
+        """Zone details including the fee zone needed to start a parking."""
+        return await self._request("GET", f"/parking-zones/{zone_id}")
+
+    async def search_zones_by_location(
+        self, lat: float, lon: float, radius: int
+    ) -> list[dict[str, Any]]:
+        """Zones at and near a position."""
+        pos = {"searchLat": f"{lat:.6f}", "searchLong": f"{lon:.6f}"}
+        result = await self._request(
+            "GET",
+            "/parking-zones/location-search",
+            {
+                **pos,
+                "userLat": pos["searchLat"],
+                "userLong": pos["searchLong"],
+                "radius": str(radius),
+            },
+        )
+        return list(result.get("parkingZonesAtPosition") or []) + list(
+            result.get("parkingZonesNearbyPosition") or []
+        )
+
+    async def search_zones(self, query: str, user_id: int) -> list[dict[str, Any]]:
+        """Free-text zone search."""
+        result = await self._request(
+            "GET",
+            "/parking-zones/search",
+            {"query": query, "countryCode": "SE", "userId": str(user_id)},
+        )
+        return list(result.get("parkingZones") or [])
+
+    async def start_parking(
+        self,
+        zone_id: int,
+        fee_zone_id: int,
+        car_id: int,
+        payment_account_id: str,
+        minutes: int,
+    ) -> dict[str, Any]:
+        """Start a short-term parking."""
+        return await self._request(
+            "POST",
+            "/parkings/short-term",
+            _parking_form(zone_id, fee_zone_id, car_id, payment_account_id, minutes),
+        )
+
+    async def extend_parking(self, parking_id: int, minutes: int) -> dict[str, Any]:
+        """Add minutes to a running parking."""
+        return await self._request(
+            "PUT",
+            f"/parkings/short-term/{parking_id}/timeout",
+            {"offset": str(minutes)},
+        )
+
+    async def stop_parking(self, parking_id: int) -> dict[str, Any]:
+        """End a running parking."""
+        return await self._request(
+            "POST", f"/parkings/short-term/{parking_id}/park-out"
+        )
+
+    async def estimate_cost(
+        self,
+        zone_id: int,
+        fee_zone_id: int,
+        car_id: int,
+        payment_account_id: str,
+        minutes: int,
+    ) -> dict[str, Any]:
+        """Probable cost of a parking."""
+        return await self._request(
+            "GET",
+            "/parkings/short-term/probable-cost",
+            _parking_form(zone_id, fee_zone_id, car_id, payment_account_id, minutes),
+        )
+
+
+def _parking_form(
+    zone_id: int, fee_zone_id: int, car_id: int, payment_account_id: str, minutes: int
+) -> dict[str, str]:
+    return {
+        "parkingZoneId": str(zone_id),
+        "feeZoneId": str(fee_zone_id),
+        "carId": str(car_id),
+        "paymentAccountId": payment_account_id,
+        "timeout": str(minutes),
+    }
 
 
 async def _error_message(resp: aiohttp.ClientResponse) -> str:

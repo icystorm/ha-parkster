@@ -14,17 +14,23 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlow,
 )
-from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
+from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import ParksterAuthError, ParksterClient, ParksterError
-from .const import CONF_APP_VERSION, DEFAULT_APP_VERSION, DOMAIN
+from .const import (
+    CONF_APP_VERSION,
+    CONF_SCAN_INTERVAL,
+    DEFAULT_APP_VERSION,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
 USER_SCHEMA = vol.Schema(
-    {vol.Required(CONF_EMAIL): str, vol.Required(CONF_PASSWORD): str}
+    {vol.Required(CONF_USERNAME): str, vol.Required(CONF_PASSWORD): str}
 )
 
 
@@ -34,9 +40,9 @@ class ParksterConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     async def _validate(
-        self, email: str, password: str
+        self, username: str, password: str
     ) -> tuple[dict[str, Any] | None, dict[str, str]]:
-        client = ParksterClient(async_get_clientsession(self.hass), email, password)
+        client = ParksterClient(async_get_clientsession(self.hass), username, password)
         try:
             account = await client.login()
         except ParksterAuthError:
@@ -56,14 +62,16 @@ class ParksterConfigFlow(ConfigFlow, domain=DOMAIN):
         """Ask for email and password."""
         errors: dict[str, str] = {}
         if user_input is not None:
+            # Phone numbers are often typed with spaces; the app sends none.
+            user_input[CONF_USERNAME] = user_input[CONF_USERNAME].replace(" ", "")
             account, errors = await self._validate(
-                user_input[CONF_EMAIL], user_input[CONF_PASSWORD]
+                user_input[CONF_USERNAME], user_input[CONF_PASSWORD]
             )
             if account is not None:
                 await self.async_set_unique_id(str(account["id"]))
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(
-                    title=account.get("email") or user_input[CONF_EMAIL],
+                    title=user_input[CONF_USERNAME],
                     data=user_input,
                 )
         return self.async_show_form(
@@ -86,7 +94,7 @@ class ParksterConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             account, errors = await self._validate(
-                entry.data[CONF_EMAIL], user_input[CONF_PASSWORD]
+                entry.data[CONF_USERNAME], user_input[CONF_PASSWORD]
             )
             if account is not None:
                 await self.async_set_unique_id(str(account["id"]))
@@ -97,19 +105,19 @@ class ParksterConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="reauth_confirm",
             data_schema=vol.Schema({vol.Required(CONF_PASSWORD): str}),
-            description_placeholders={"email": entry.data[CONF_EMAIL]},
+            description_placeholders={"username": entry.data[CONF_USERNAME]},
             errors=errors,
         )
 
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
-        """Options: app version sent to Parkster."""
+        """Options flow."""
         return ParksterOptionsFlow()
 
 
 class ParksterOptionsFlow(OptionsFlow):
-    """Let the user change the app version if Parkster starts rejecting it."""
+    """Polling interval and the app version sent to Parkster."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -117,10 +125,19 @@ class ParksterOptionsFlow(OptionsFlow):
         """Show the options form."""
         if user_input is not None:
             return self.async_create_entry(data=user_input)
-        current = self.config_entry.options.get(CONF_APP_VERSION, DEFAULT_APP_VERSION)
+        options = self.config_entry.options
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
-                {vol.Required(CONF_APP_VERSION, default=current): str}
+                {
+                    vol.Required(
+                        CONF_SCAN_INTERVAL,
+                        default=options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
+                    ): vol.All(vol.Coerce(int), vol.Range(min=5, max=120)),
+                    vol.Required(
+                        CONF_APP_VERSION,
+                        default=options.get(CONF_APP_VERSION, DEFAULT_APP_VERSION),
+                    ): str,
+                }
             ),
         )

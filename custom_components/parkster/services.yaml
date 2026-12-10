@@ -1,0 +1,127 @@
+start_parking:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: parkster
+    zone_code:
+      example: "80500"
+      selector:
+        text:
+    zone_id:
+      selector:
+        number:
+          min: 1
+          max: 999999999
+          mode: box
+    license_plate:
+      example: "ABC123"
+      selector:
+        text:
+    duration:
+      required: true
+      example: 60
+      selector:
+        number:
+          min: 1
+          max: 1440
+          unit_of_measurement: min
+          mode: box
+    payment_account_id:
+      selector:
+        text:
+    latitude:
+      selector:
+        number:
+          min: -90
+          max: 90
+          step: any
+          mode: box
+    longitude:
+      selector:
+        number:
+          min: -180
+          max: 180
+          step: any
+          mode: box
+
+extend_parking:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: parkster
+    parking_id:
+      selector:
+        number:
+          min: 1
+          max: 999999999
+          mode: box
+    duration:
+      required: true
+      example: 30
+      selector:
+        number:
+          min: 1
+          max: 1440
+          unit_of_measurement: min
+          mode: box
+
+stop_parking:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: parkster
+    parking_id:
+      selector:
+        number:
+          min: 1
+          max: 999999999
+          mode: box
+
+estimate_cost:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: parkster
+    zone_code:
+      example: "80500"
+      selector:
+        text:
+    zone_id:
+      selector:
+        number:
+          min: 1
+          max: 999999999
+          mode: box
+    license_plate:
+      selector:
+        text:
+    duration:
+      required: true
+      example: 60
+      selector:
+        number:
+          min: 1
+          max: 1440
+          unit_of_measurement: min
+          mode: box
+    payment_account_id:
+      selector:
+        text:
+    latitude:
+      selector:
+        number:
+          min: -90
+          max: 90
+          step: any
+          mode: box
+    longitude:
+      selector:
+        number:
+          min: -180
+          max: 180
+          step: any
+          mode: box
