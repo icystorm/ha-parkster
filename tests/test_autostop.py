@@ -1,0 +1,219 @@
+"""Tests for stopping the parking when driving off."""
+
+from datetime import timedelta
+from unittest.mock import patch
+
+from freezegun.api import FrozenDateTimeFactory
+import pytest
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_mock_service,
+)
+
+from custom_components.parkster.autostop import distance_m
+from custom_components.parkster.const import DOMAIN
+
+from .conftest import LOGIN_URL, load
+
+API = "https://api.parkster.se/api/mobile/v2"
+NOW = "2024-02-08T14:00:00+00:00"
+PHONE = "mobile_app_test_phone"
+TRACKER = "device_tracker.phone"
+AUDIO = "sensor.phone_audio_output"
+ACTIVITY = "sensor.phone_activity"
+CAR = (59.31, 18.07)  # zone position in login_parking.json = start position
+FAR = (59.316, 18.07)  # about 670 m north
+PARK_OUT = f"{API}/parkings/short-term/555/park-out"
+
+
+def _entry(mode: str) -> MockConfigEntry:
+    return MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="12345",
+        data={"username": "u", "password": "p"},
+        options={
+            "notify_service": PHONE,
+            "autostop": mode,
+            "tracker": TRACKER,
+            "audio_sensor": AUDIO,
+            "activity_sensor": ACTIVITY,
+        },
+    )
+
+
+def _at(hass, pos, speed=0, accuracy=10):
+    hass.states.async_set(
+        TRACKER,
+        "not_home",
+        {
+            "latitude": pos[0],
+            "longitude": pos[1],
+            "gps_accuracy": accuracy,
+            "speed": speed,
+        },
+    )
+
+
+async def _setup(hass, aioclient_mock, mode):
+    calls = async_mock_service(hass, "notify", PHONE)
+    hass.states.async_set(AUDIO, "Built-in Speaker")
+    hass.states.async_set(ACTIVITY, "Stationary")
+    _at(hass, (59.32, 18.07))
+    aioclient_mock.get(LOGIN_URL, json=load("login_parking.json"))
+    aioclient_mock.post(PARK_OUT, json=load("login_parking.json")["shortTermParkings"][0])
+    entry = _entry(mode)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry, calls
+
+
+def _stopped(aioclient_mock) -> bool:
+    return any(c[0].upper() == "POST" and "park-out" in str(c[1]) for c in aioclient_mock.mock_calls)
+
+
+def _autostop_msgs(calls):
+    return [c for c in calls if "autostop" in c.data.get("data", {}).get("tag", "")]
+
+
+async def _carplay(hass):
+    hass.states.async_set(AUDIO, "CarPlay")
+    await hass.async_block_till_done()
+
+
+async def _move(hass, pos, speed):
+    _at(hass, pos, speed)
+    await hass.async_block_till_done()
+
+
+def test_distance():
+    assert 660 < distance_m(CAR, FAR) < 680
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_stops_after_driving_off(hass, aioclient_mock, freezer: FrozenDateTimeFactory):
+    entry, calls = await _setup(hass, aioclient_mock, "auto")
+    freezer.tick(timedelta(hours=1))
+    await _move(hass, CAR, 0)  # walked to the car
+    await _carplay(hass)
+    assert any(c.data["message"] == "request_location_update" for c in calls)
+    await _move(hass, CAR, 0)  # sitting in the car
+    assert not _stopped(aioclient_mock)
+
+    await _move(hass, FAR, 12)
+    assert _stopped(aioclient_mock)
+    (msg,) = _autostop_msgs(calls)
+    assert msg.data["title"] == "Parking stopped automatically"
+    assert "Ringvägen 10" in msg.data["message"]
+    assert "17.5 SEK" in msg.data["message"]
+
+    await _move(hass, (59.33, 18.07), 15)
+    assert len(_autostop_msgs(calls)) == 1
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_activity_counts_as_moving(hass, aioclient_mock, freezer):
+    await _setup(hass, aioclient_mock, "auto")
+    freezer.tick(timedelta(hours=1))
+    await _move(hass, CAR, 0)
+    await _carplay(hass)
+    hass.states.async_set(ACTIVITY, "Automotive")
+    await _move(hass, FAR, None)
+    assert _stopped(aioclient_mock)
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_no_stop_without_carplay(hass, aioclient_mock, freezer):
+    _, calls = await _setup(hass, aioclient_mock, "auto")
+    freezer.tick(timedelta(hours=1))
+    await _move(hass, CAR, 0)
+    await _move(hass, FAR, 12)  # e.g. in a taxi
+    assert not _stopped(aioclient_mock)
+    assert not _autostop_msgs(calls)
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_no_stop_when_walking_away(hass, aioclient_mock, freezer):
+    _, calls = await _setup(hass, aioclient_mock, "auto")
+    freezer.tick(timedelta(hours=1))
+    await _move(hass, CAR, 0)
+    await _carplay(hass)
+    hass.states.async_set(ACTIVITY, "Walking")
+    await _move(hass, FAR, 1.4)
+    assert not _stopped(aioclient_mock)
+    assert not _autostop_msgs(calls)
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_no_stop_when_carplay_disconnects(hass, aioclient_mock, freezer):
+    _, calls = await _setup(hass, aioclient_mock, "auto")
+    freezer.tick(timedelta(hours=1))
+    await _move(hass, CAR, 0)
+    await _carplay(hass)
+    hass.states.async_set(AUDIO, "Built-in Speaker")
+    await hass.async_block_till_done()
+    await _move(hass, FAR, 12)
+    assert not _stopped(aioclient_mock)
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_inaccurate_fix_ignored(hass, aioclient_mock, freezer):
+    await _setup(hass, aioclient_mock, "auto")
+    freezer.tick(timedelta(hours=1))
+    await _move(hass, CAR, 0)
+    await _carplay(hass)
+    _at(hass, FAR, 12, accuracy=500)
+    await hass.async_block_till_done()
+    assert not _stopped(aioclient_mock)
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_asks_when_not_seen_at_car(hass, aioclient_mock, freezer):
+    entry, calls = await _setup(hass, aioclient_mock, "auto")
+    freezer.tick(timedelta(hours=1))
+    await _carplay(hass)  # e.g. in someone else's car
+    await _move(hass, FAR, 12)
+    assert not _stopped(aioclient_mock)
+    (msg,) = _autostop_msgs(calls)
+    action = msg.data["data"]["actions"][0]
+    assert action["action"] == f"PARKSTER_STOP|{entry.entry_id}"
+
+    hass.bus.async_fire("mobile_app_notification_action", {"action": action["action"]})
+    await hass.async_block_till_done()
+    assert _stopped(aioclient_mock)
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_ask_mode_never_stops_itself(hass, aioclient_mock, freezer):
+    _, calls = await _setup(hass, aioclient_mock, "ask")
+    freezer.tick(timedelta(hours=1))
+    await _move(hass, CAR, 0)
+    await _carplay(hass)
+    await _move(hass, FAR, 12)
+    assert not _stopped(aioclient_mock)
+    assert len(_autostop_msgs(calls)) == 1
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_off_does_nothing(hass, aioclient_mock, freezer):
+    _, calls = await _setup(hass, aioclient_mock, "off")
+    freezer.tick(timedelta(hours=1))
+    await _move(hass, CAR, 0)
+    await _carplay(hass)
+    await _move(hass, FAR, 12)
+    assert not _stopped(aioclient_mock)
+    assert not any(c.data.get("message") == "request_location_update" for c in calls)
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_start_position_from_history(hass, aioclient_mock, freezer):
+    real_car = (59.30, 18.07)  # about 1.1 km from the zone point
+    with patch(
+        "custom_components.parkster.autostop.position_at", return_value=real_car
+    ):
+        await _setup(hass, aioclient_mock, "auto")
+    freezer.tick(timedelta(hours=1))
+    await _move(hass, real_car, 0)
+    await _carplay(hass)
+    await _move(hass, CAR, 12)  # zone point is 1.1 km from the real car
+    assert _stopped(aioclient_mock)

@@ -1,0 +1,317 @@
+"""Stop (or offer to stop) the parking when the user drives away.
+
+All of these must hold to stop automatically:
+1. The phone's audio output is CarPlay.
+2. A recent position fix (accuracy at most MAX_ACCURACY) lies at least
+   `drive_distance` from where the parking started.
+3. The phone is moving like a car: speed attribute of the fix at least
+   MIN_SPEED or the activity sensor reports Automotive.
+4. The user was at the car: a fix within `near_distance` of the start
+   position was seen at most NEAR_WINDOW before CarPlay connected.
+
+If 1-3 hold but 4 does not (for example CarPlay in someone else's car), the
+user is asked instead. Each parking triggers at most one stop or question.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+import logging
+import math
+from typing import Any
+
+from homeassistant.const import ATTR_LATITUDE, ATTR_LONGITUDE
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, State, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.util import dt as dt_util
+
+from .api import ParksterError
+from .const import (
+    AUTOSTOP_ASK,
+    AUTOSTOP_AUTO,
+    AUTOSTOP_OFF,
+    CONF_ACTIVITY_SENSOR,
+    CONF_AUDIO_SENSOR,
+    CONF_AUTOSTOP,
+    CONF_DRIVE_DISTANCE,
+    CONF_NEAR_DISTANCE,
+    CONF_NOTIFY_SERVICE,
+    CONF_TRACKER,
+    DEFAULT_DRIVE_DISTANCE,
+    DEFAULT_NEAR_DISTANCE,
+)
+from .coordinator import ParksterConfigEntry, ParksterCoordinator, ms_to_datetime
+from .notifier import ACTION_STOP
+
+_LOGGER = logging.getLogger(__name__)
+
+CARPLAY = "carplay"
+AUTOMOTIVE = "automotive"
+MAX_ACCURACY = 100  # metres
+MIN_SPEED = 4.0  # m/s, about 14 km/h; walking is about 1.4
+NEAR_WINDOW = timedelta(minutes=15)
+START_LOOKBACK = timedelta(minutes=10)
+
+Position = tuple[float, float]
+
+_TEXT = {
+    "de": {
+        "stopped_title": "Parken automatisch beendet",
+        "stopped": "{zone}: beendet um {time} Uhr, Kosten {cost}",
+        "ask_title": "Fährst du los?",
+        "ask": "Parken in {zone} läuft noch. Jetzt beenden?",
+        "stop": "Parken beenden",
+        "failed": "Parkster: automatisches Beenden fehlgeschlagen",
+    },
+    "en": {
+        "stopped_title": "Parking stopped automatically",
+        "stopped": "{zone}: stopped at {time}, cost {cost}",
+        "ask_title": "Driving off?",
+        "ask": "Parking in {zone} is still running. Stop it now?",
+        "stop": "Stop parking",
+        "failed": "Parkster: automatic stop failed",
+    },
+}
+
+
+def distance_m(a: Position, b: Position) -> float:
+    """Great-circle distance in metres."""
+    lat1, lon1, lat2, lon2 = map(math.radians, (*a, *b))
+    h = (
+        math.sin((lat2 - lat1) / 2) ** 2
+        + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
+    )
+    return 2 * 6371000 * math.asin(math.sqrt(h))
+
+
+def fix(state: State | None) -> Position | None:
+    """Position of a tracker state if it is accurate enough."""
+    if state is None:
+        return None
+    lat = state.attributes.get(ATTR_LATITUDE)
+    lon = state.attributes.get(ATTR_LONGITUDE)
+    acc = state.attributes.get("gps_accuracy", 0) or 0
+    if lat is None or lon is None or acc > MAX_ACCURACY:
+        return None
+    return (float(lat), float(lon))
+
+
+async def position_at(
+    hass: HomeAssistant, entity_id: str, when: datetime
+) -> Position | None:
+    """Last accurate tracker position at or before `when` from the recorder."""
+    try:
+        from homeassistant.components.recorder import get_instance, history  # noqa: PLC0415
+    except ImportError:
+        return None
+    if "recorder" not in hass.config.components:
+        return None
+
+    def _query() -> list[State]:
+        states = history.state_changes_during_period(
+            hass,
+            when - START_LOOKBACK,
+            when + timedelta(seconds=1),
+            entity_id,
+            include_start_time_state=True,
+        )
+        return states.get(entity_id, [])
+
+    states = await get_instance(hass).async_add_executor_job(_query)
+    for state in reversed(states):
+        if (pos := fix(state)) is not None:
+            return pos
+    return None
+
+
+class ParksterAutoStop:
+    """Watches phone sensors while a parking runs."""
+
+    def __init__(
+        self, hass: HomeAssistant, entry: ParksterConfigEntry, coordinator: ParksterCoordinator
+    ) -> None:
+        opts = entry.options
+        self.hass = hass
+        self.entry = entry
+        self.coordinator = coordinator
+        self.mode: str = opts.get(CONF_AUTOSTOP, AUTOSTOP_OFF)
+        self.tracker: str = opts.get(CONF_TRACKER, "")
+        self.audio: str = opts.get(CONF_AUDIO_SENSOR, "")
+        self.activity: str = opts.get(CONF_ACTIVITY_SENSOR, "")
+        self.service: str = opts.get(CONF_NOTIFY_SERVICE, "")
+        self.near = float(opts.get(CONF_NEAR_DISTANCE, DEFAULT_NEAR_DISTANCE))
+        self.drive = float(opts.get(CONF_DRIVE_DISTANCE, DEFAULT_DRIVE_DISTANCE))
+        lang = "de" if hass.config.language.startswith("de") else "en"
+        self._t = _TEXT[lang]
+        self._reset(None)
+
+    def _reset(self, parking_id: Any) -> None:
+        self._parking_id = parking_id
+        self._start: Position | None = None
+        self._last_near: datetime | None = None
+        self._carplay_since: datetime | None = None
+        self._done = False
+
+    @callback
+    def async_start(self) -> None:
+        if self.mode == AUTOSTOP_OFF or not self.tracker or not self.audio:
+            return
+        self.entry.async_on_unload(self.coordinator.async_add_listener(self._on_data))
+        entities = [e for e in (self.tracker, self.audio, self.activity) if e]
+        self.entry.async_on_unload(
+            async_track_state_change_event(self.hass, entities, self._on_state)
+        )
+        self._on_data()
+
+    # --- parking lifecycle -------------------------------------------------
+
+    @callback
+    def _on_data(self) -> None:
+        parking = self.coordinator.data.current if self.coordinator.data else None
+        parking_id = parking.get("id") if parking else None
+        if parking_id == self._parking_id:
+            return
+        self._reset(parking_id)
+        if parking is not None:
+            self.hass.async_create_task(self._init_start(parking))
+
+    async def _init_start(self, parking: dict[str, Any]) -> None:
+        started = ms_to_datetime(parking.get("checkInTime")) or dt_util.utcnow()
+        pos = None
+        if dt_util.utcnow() - started < timedelta(minutes=3):
+            pos = fix(self.hass.states.get(self.tracker))
+        if pos is None:
+            pos = await position_at(self.hass, self.tracker, started)
+        if pos is None:
+            zone = parking.get("parkingZone") or {}
+            if zone.get("latitude") is not None and zone.get("longitude") is not None:
+                pos = (float(zone["latitude"]), float(zone["longitude"]))
+        if parking.get("id") != self._parking_id:
+            return
+        self._start = pos
+        self._last_near = started if pos is not None else None
+        _LOGGER.debug("Parking %s start position %s", self._parking_id, pos)
+
+    # --- sensor updates ----------------------------------------------------
+
+    @callback
+    def _on_state(self, event: Event[EventStateChangedData]) -> None:
+        if self._parking_id is None or self._done:
+            return
+        now = dt_util.utcnow()
+        entity_id = event.data["entity_id"]
+        new = event.data["new_state"]
+
+        if entity_id == self.audio:
+            connected = self._is_carplay(new)
+            if connected and self._carplay_since is None:
+                self._carplay_since = now
+                self._request_location()
+            elif not connected:
+                self._carplay_since = None
+        elif entity_id == self.tracker and self._start is not None:
+            if (pos := fix(new)) is not None and distance_m(self._start, pos) <= self.near:
+                self._last_near = now
+
+        self._evaluate(now)
+
+    def _is_carplay(self, state: State | None) -> bool:
+        return state is not None and state.state.lower() == CARPLAY
+
+    def _moving(self, tracker: State | None) -> bool:
+        speed = tracker.attributes.get("speed") if tracker else None
+        if isinstance(speed, (int, float)) and speed >= MIN_SPEED:
+            return True
+        if self.activity:
+            act = self.hass.states.get(self.activity)
+            return act is not None and act.state.lower() == AUTOMOTIVE
+        return False
+
+    @callback
+    def _evaluate(self, now: datetime) -> None:
+        if self._start is None or self._carplay_since is None:
+            return
+        tracker = self.hass.states.get(self.tracker)
+        pos = fix(tracker)
+        if pos is None or distance_m(self._start, pos) < self.drive:
+            return
+        if not self._moving(tracker):
+            return
+        was_at_car = (
+            self._last_near is not None
+            and self._last_near >= self._carplay_since - NEAR_WINDOW
+        )
+        self._done = True
+        if self.mode == AUTOSTOP_AUTO and was_at_car:
+            self.hass.async_create_task(self._stop())
+        else:
+            self._ask()
+
+    # --- actions -----------------------------------------------------------
+
+    def _zone(self) -> str:
+        parking = self.coordinator.data.current or {}
+        return (parking.get("parkingZone") or {}).get("name") or "?"
+
+    async def _stop(self) -> None:
+        zone = self._zone()
+        try:
+            parking = await self.coordinator.async_stop(self._parking_id)
+        except ParksterError as err:
+            await self._notify(self._t["failed"], str(err), "error")
+            return
+        cost = parking.get("totalCost", parking.get("cost"))
+        currency = (parking.get("currency") or {}).get("code") or ""
+        cost_text = f"{cost} {currency}".strip() if cost is not None else "?"
+        await self._notify(
+            self._t["stopped_title"],
+            self._t["stopped"].format(
+                zone=zone,
+                time=dt_util.now().strftime("%H:%M"),
+                cost=cost_text,
+            ),
+            "autostop",
+        )
+
+    def _ask(self) -> None:
+        data = {
+            "actions": [
+                {
+                    "action": f"{ACTION_STOP}|{self.entry.entry_id}",
+                    "title": self._t["stop"],
+                    "destructive": True,
+                }
+            ]
+        }
+        self.hass.async_create_task(
+            self._notify(
+                self._t["ask_title"],
+                self._t["ask"].format(zone=self._zone()),
+                "autostop",
+                data,
+            )
+        )
+
+    def _request_location(self) -> None:
+        if self.service:
+            self.hass.async_create_task(
+                self._call({"message": "request_location_update"})
+            )
+
+    async def _notify(
+        self, title: str, message: str, tag: str, extra: dict[str, Any] | None = None
+    ) -> None:
+        if not self.service:
+            _LOGGER.info("%s: %s", title, message)
+            return
+        data = {"tag": f"parkster_{tag}_{self.entry.entry_id}", **(extra or {})}
+        await self._call({"title": title, "message": message, "data": data})
+
+    async def _call(self, data: dict[str, Any]) -> None:
+        try:
+            await self.hass.services.async_call(
+                "notify", self.service, data, blocking=True
+            )
+        except HomeAssistantError as err:
+            _LOGGER.warning("Could not notify %s: %s", self.service, err)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+- Optional: stop the parking when you drive off with CarPlay connected. "Ask" sends a notification with a Stop button, "Automatic" stops by itself if you were at the car shortly before CarPlay connected. Off by default; set it up in the options.
+
 ## 0.3.1
 
 - Live Activity shows zone and license plate in the title; the countdown replaces the message line on iOS, so they were hidden before.

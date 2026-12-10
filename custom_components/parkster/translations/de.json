@@ -35,11 +35,23 @@
           "scan_interval": "Abfrageintervall (Minuten)",
           "app_version": "App-Version",
           "extend_minutes": "Verlängerung (Minuten)",
-          "notify_service": "iPhone für Live-Aktivität und Meldungen"
+          "notify_service": "iPhone für Live-Aktivität und Meldungen",
+          "autostop": "Parken beim Losfahren beenden",
+          "tracker": "Standort des iPhones",
+          "audio_sensor": "Sensor Audioausgabe des iPhones",
+          "activity_sensor": "Sensor Aktivität des iPhones (optional)",
+          "near_distance": "Abstand, der als „am Auto“ gilt",
+          "drive_distance": "Abstand, der als „losgefahren“ gilt"
         },
         "data_description": {
           "notify_service": "Während eines Parkvorgangs bekommt dieses Gerät eine Live-Aktivität mit der Restzeit und eine Meldung mit den Knöpfen Verlängern und Beenden. Leer lassen, um das auszuschalten.",
-          "notify_enabled": "Aus = keine Live-Aktivität und keine Meldung, auch wenn ein iPhone gewählt ist."
+          "notify_enabled": "Aus = keine Live-Aktivität und keine Meldung, auch wenn ein iPhone gewählt ist.",
+          "autostop": "Braucht CarPlay. Fragen = Meldung mit Knopf Beenden. Automatisch = beendet selbst, wenn du kurz vor dem Verbinden mit CarPlay am Auto warst, sonst wird gefragt.",
+          "tracker": "device_tracker des iPhones, das sich mit CarPlay verbindet.",
+          "audio_sensor": "Companion-App-Sensor Audioausgabe; er meldet CarPlay, solange verbunden.",
+          "activity_sensor": "Companion-App-Sensor Aktivität; Automotive zählt als Fahren, wenn der Standort keine Geschwindigkeit liefert.",
+          "near_distance": "Ein Standort so nah am Ort des Parkbeginns heißt: du warst am Auto.",
+          "drive_distance": "Mit CarPlay verbunden und in Autotempo unterwegs: so weit weg vom Parkplatz heißt losgefahren."
         }
       }
     }
@@ -198,6 +210,15 @@
           "name": "Längengrad",
           "description": "Siehe Breitengrad."
         }
+      }
+    }
+  },
+  "selector": {
+    "autostop": {
+      "options": {
+        "off": "Aus",
+        "ask": "Fragen",
+        "auto": "Automatisch"
       }
     }
   }

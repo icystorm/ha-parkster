@@ -4,10 +4,11 @@
   "codeowners": ["@icystorm"],
   "config_flow": true,
   "dependencies": [],
+  "after_dependencies": ["recorder"],
   "documentation": "https://github.com/icystorm/ha-parkster",
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/icystorm/ha-parkster/issues",
   "requirements": [],
-  "version": "0.3.1"
+  "version": "0.4.0"
 }

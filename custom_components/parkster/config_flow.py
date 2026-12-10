@@ -18,6 +18,11 @@ from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -26,7 +31,18 @@ from homeassistant.helpers.selector import (
 
 from .api import ParksterAuthError, ParksterClient, ParksterError
 from .const import (
+    AUTOSTOP_ASK,
+    AUTOSTOP_AUTO,
+    AUTOSTOP_OFF,
+    CONF_ACTIVITY_SENSOR,
     CONF_APP_VERSION,
+    CONF_AUDIO_SENSOR,
+    CONF_AUTOSTOP,
+    CONF_DRIVE_DISTANCE,
+    CONF_NEAR_DISTANCE,
+    CONF_TRACKER,
+    DEFAULT_DRIVE_DISTANCE,
+    DEFAULT_NEAR_DISTANCE,
     CONF_EXTEND_MINUTES,
     CONF_NOTIFY_ENABLED,
     CONF_NOTIFY_SERVICE,
@@ -126,6 +142,21 @@ class ParksterConfigFlow(ConfigFlow, domain=DOMAIN):
         return ParksterOptionsFlow()
 
 
+def _metres(low: int, high: int) -> vol.All:
+    return vol.All(
+        NumberSelector(
+            NumberSelectorConfig(
+                min=low,
+                max=high,
+                step=10,
+                unit_of_measurement="m",
+                mode=NumberSelectorMode.BOX,
+            )
+        ),
+        vol.Coerce(int),
+    )
+
+
 class ParksterOptionsFlow(OptionsFlow):
     """Polling interval, extension length and the app version."""
 
@@ -172,6 +203,42 @@ class ParksterOptionsFlow(OptionsFlow):
                             CONF_EXTEND_MINUTES, DEFAULT_EXTEND_MINUTES
                         ),
                     ): vol.All(vol.Coerce(int), vol.Range(min=1, max=240)),
+                    vol.Required(
+                        CONF_AUTOSTOP,
+                        default=options.get(CONF_AUTOSTOP, AUTOSTOP_OFF),
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[AUTOSTOP_OFF, AUTOSTOP_ASK, AUTOSTOP_AUTO],
+                            translation_key=CONF_AUTOSTOP,
+                            mode=SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                    vol.Optional(
+                        CONF_TRACKER,
+                        description={"suggested_value": options.get(CONF_TRACKER)},
+                    ): EntitySelector(EntitySelectorConfig(domain="device_tracker")),
+                    vol.Optional(
+                        CONF_AUDIO_SENSOR,
+                        description={
+                            "suggested_value": options.get(CONF_AUDIO_SENSOR)
+                        },
+                    ): EntitySelector(EntitySelectorConfig(domain="sensor")),
+                    vol.Optional(
+                        CONF_ACTIVITY_SENSOR,
+                        description={
+                            "suggested_value": options.get(CONF_ACTIVITY_SENSOR)
+                        },
+                    ): EntitySelector(EntitySelectorConfig(domain="sensor")),
+                    vol.Required(
+                        CONF_NEAR_DISTANCE,
+                        default=options.get(CONF_NEAR_DISTANCE, DEFAULT_NEAR_DISTANCE),
+                    ): _metres(50, 1000),
+                    vol.Required(
+                        CONF_DRIVE_DISTANCE,
+                        default=options.get(
+                            CONF_DRIVE_DISTANCE, DEFAULT_DRIVE_DISTANCE
+                        ),
+                    ): _metres(100, 5000),
                     vol.Required(
                         CONF_APP_VERSION,
                         default=options.get(CONF_APP_VERSION, DEFAULT_APP_VERSION),

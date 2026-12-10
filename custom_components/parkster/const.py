@@ -34,3 +34,16 @@ ZONE_SEARCH_RADIUS = 2000
 # and the push with buttons; empty = off.
 CONF_NOTIFY_SERVICE = "notify_service"
 CONF_NOTIFY_ENABLED = "notify_enabled"
+
+# Stop the parking when the user drives away (see autostop.py).
+CONF_AUTOSTOP = "autostop"
+AUTOSTOP_OFF = "off"
+AUTOSTOP_ASK = "ask"
+AUTOSTOP_AUTO = "auto"
+CONF_TRACKER = "tracker"
+CONF_AUDIO_SENSOR = "audio_sensor"
+CONF_ACTIVITY_SENSOR = "activity_sensor"
+CONF_NEAR_DISTANCE = "near_distance"
+DEFAULT_NEAR_DISTANCE = 200  # metres
+CONF_DRIVE_DISTANCE = "drive_distance"
+DEFAULT_DRIVE_DISTANCE = 300  # metres

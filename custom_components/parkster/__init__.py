@@ -18,6 +18,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
 )
+from .autostop import ParksterAutoStop
 from .coordinator import ParksterConfigEntry, ParksterCoordinator
 from .notifier import ParksterNotifier
 from .services import async_setup_services
@@ -50,6 +51,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ParksterConfigEntry) -> 
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     ParksterNotifier(hass, entry, coordinator).async_start()
+    ParksterAutoStop(hass, entry, coordinator).async_start()
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
 

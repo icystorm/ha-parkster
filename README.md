@@ -37,6 +37,22 @@ In the integration's options, pick the iPhone (any `notify.mobile_app_*` device)
 
 Note: a parking started in the Parkster app shows up at the next poll, so the Live Activity can appear up to one polling interval late.
 
+## Stop parking when driving off
+
+Optional, off by default. Needs an iPhone with the Companion app and CarPlay. In the options, pick the phone's `device_tracker`, its *Audio Output* sensor and, optionally, its *Activity* sensor.
+
+The parking counts as driven off when all of these hold:
+
+- the audio output is CarPlay,
+- an accurate location (at most 100 m uncertainty) is at least the "driven off" distance (default 300 m) from where the parking started,
+- the phone moves at car speed (at least 4 m/s) or the activity is Automotive.
+
+Sitting in the parked car or walking to it and away again does not count. The start position is the phone's location when the parking started (from the recorder), or the zone's position if none is known.
+
+*Ask* sends a notification with a Stop button. *Automatic* stops the parking by itself if the phone was within the "at the car" distance (default 200 m) of the start position shortly before CarPlay connected, and asks otherwise. Each parking is stopped or asked about at most once.
+
+iOS reports locations irregularly. For a quicker reaction, add a personal automation in the Shortcuts app: *When CarPlay connects* → Home Assistant *Update Sensors*, run immediately.
+
 ## Buttons
 
 `button.parkster_stop_parking` and `button.parkster_extend_parking` act on the running parking and are unavailable when none runs. The extension length is set in the options.

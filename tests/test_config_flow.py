@@ -110,6 +110,9 @@ async def test_options_flow(hass, aioclient_mock, config_entry):
         CONF_SCAN_INTERVAL: 30,
         "extend_minutes": 20,
         CONF_APP_VERSION: "800",
+        "autostop": "off",
+        "near_distance": 200,
+        "drive_distance": 300,
     }
     assert config_entry.runtime_data.update_interval.total_seconds() == 30 * 60
     _, url, _, _ = aioclient_mock.mock_calls[-1]

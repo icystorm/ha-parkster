@@ -35,11 +35,23 @@
           "scan_interval": "Polling interval (minutes)",
           "app_version": "App version",
           "extend_minutes": "Extension (minutes)",
-          "notify_service": "iPhone for Live Activity and notifications"
+          "notify_service": "iPhone for Live Activity and notifications",
+          "autostop": "Stop parking when driving off",
+          "tracker": "Phone location",
+          "audio_sensor": "Phone audio output sensor",
+          "activity_sensor": "Phone activity sensor (optional)",
+          "near_distance": "Distance that counts as at the car",
+          "drive_distance": "Distance that counts as driven off"
         },
         "data_description": {
           "notify_service": "While a parking runs, this device gets a Live Activity with the remaining time and a notification with Extend and Stop buttons. Leave empty to turn this off.",
-          "notify_enabled": "Off = no Live Activity and no notification, even with a phone selected."
+          "notify_enabled": "Off = no Live Activity and no notification, even with a phone selected.",
+          "autostop": "Needs CarPlay. Ask = notification with a Stop button. Automatic = stops by itself if you were at the car shortly before CarPlay connected, otherwise asks.",
+          "tracker": "device_tracker of the phone that connects to CarPlay.",
+          "audio_sensor": "Companion app sensor Audio Output; it reports CarPlay while connected.",
+          "activity_sensor": "Companion app sensor Activity; Automotive counts as driving if the location has no speed.",
+          "near_distance": "A location this close to where the parking started means you were at the car.",
+          "drive_distance": "With CarPlay connected and moving at car speed, this far from the parking spot means you drove off."
         }
       }
     }
@@ -198,6 +210,15 @@
           "name": "Longitude",
           "description": "See latitude."
         }
+      }
+    }
+  },
+  "selector": {
+    "autostop": {
+      "options": {
+        "off": "Off",
+        "ask": "Ask",
+        "auto": "Automatic"
       }
     }
   }
