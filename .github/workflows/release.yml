@@ -1,7 +1,8 @@
 name: Release
 
-# Legt ein GitHub-Release vX.Y.Z an, sobald sich die Version in
-# manifest.json auf main ändert und es das Release noch nicht gibt.
+# Legt ein GitHub-Release X.Y.Z an, sobald sich die Version in
+# manifest.json auf main ändert. Der Text kommt aus CHANGELOG.md
+# (Abschnitt "## X.Y.Z") und erscheint im Update-Dialog von HA.
 
 on:
   push:
@@ -22,9 +23,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(jq -r .version custom_components/parkster/manifest.json)
-          tag="v${version}"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo "Release $tag existiert schon"
+          if gh release view "$version" >/dev/null 2>&1; then
+            echo "Release $version existiert schon"
             exit 0
           fi
-          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes
+          awk -v v="$version" '$0=="## "v{f=1;next} /^## /{f=0} f' CHANGELOG.md \
+            | sed '/./,$!d' > notes.md
+          if [ ! -s notes.md ]; then
+            echo "Kein Abschnitt '## $version' in CHANGELOG.md" >&2
+            exit 1
+          fi
+          gh release create "$version" --target "$GITHUB_SHA" --title "$version" --notes-file notes.md
