@@ -304,3 +304,31 @@ async def test_long_carplay_break_asks(hass, aioclient_mock, freezer):
     await _move(hass, FAR, 12)
     assert not _stopped(aioclient_mock)
     assert len(_autostop_msgs(calls)) == 1
+
+
+def test_closest_fix_prefers_arrival_after_check_in():
+    """Live case Rissne: check-in 18:31:47, fixes 18:27:36 (driving) and 18:32:36."""
+    from datetime import datetime, timezone
+
+    from homeassistant.core import State
+
+    from custom_components.parkster.autostop import closest_fix
+
+    def st(hh, mm, ss, lat, lon):
+        return State(
+            TRACKER,
+            "not_home",
+            {"latitude": lat, "longitude": lon, "gps_accuracy": 10},
+            last_updated=datetime(2026, 12, 10, hh, mm, ss, tzinfo=timezone.utc),
+        )
+
+    driving = (59.3965, 17.9518)
+    parked = (59.3773, 17.9433)
+    states = [
+        st(17, 27, 36, *driving),
+        st(17, 31, 0, *driving),  # same fix written again
+        st(17, 32, 36, *parked),
+        st(17, 40, 0, *parked),
+    ]
+    when = datetime(2026, 12, 10, 17, 31, 47, tzinfo=timezone.utc)
+    assert closest_fix(states, when) == parked

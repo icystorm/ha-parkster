@@ -106,10 +106,34 @@ def fix(state: State | None) -> Position | None:
     return (float(lat), float(lon))
 
 
+def closest_fix(states: list[State], when: datetime) -> Position | None:
+    """Accurate position whose first report lies closest in time to `when`.
+
+    Trackers such as iCloud3 write the same fix again with a new timestamp,
+    so each position counts from the first state that reported it.
+    """
+    best: tuple[timedelta, Position] | None = None
+    prev: Position | None = None
+    for state in states:
+        pos = fix(state)
+        if pos is None or pos == prev:
+            prev = pos if pos is not None else prev
+            continue
+        prev = pos
+        gap = abs(state.last_updated - when)
+        if best is None or gap < best[0]:
+            best = (gap, pos)
+    return best[1] if best else None
+
+
 async def position_at(
     hass: HomeAssistant, entity_id: str, when: datetime
 ) -> Position | None:
-    """Last accurate tracker position at or before `when` from the recorder."""
+    """Tracker position closest in time to `when`, from the recorder.
+
+    A fix shortly after check-in usually beats the last one before it: the
+    phone often reports its arrival only after the parking was started.
+    """
     try:
         from homeassistant.components.recorder import get_instance, history  # noqa: PLC0415
     except ImportError:
@@ -121,17 +145,14 @@ async def position_at(
         states = history.state_changes_during_period(
             hass,
             when - START_LOOKBACK,
-            when + timedelta(seconds=1),
+            when + START_LOOKBACK,
             entity_id,
             include_start_time_state=True,
         )
         return states.get(entity_id, [])
 
     states = await get_instance(hass).async_add_executor_job(_query)
-    for state in reversed(states):
-        if (pos := fix(state)) is not None:
-            return pos
-    return None
+    return closest_fix(states, when)
 
 
 class ParksterAutoStop:
