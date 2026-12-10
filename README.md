@@ -49,6 +49,8 @@ The parking counts as driven off when all of these hold:
 
 Sitting in the parked car or walking to it and away again does not count. The start position is the phone's location when the parking started (from the recorder), or the zone's position if none is known.
 
+The Companion app often cannot report CarPlay because iOS gives it no background time. Without CarPlay, you are asked (never stopped automatically) when an accurate location is at least the "driven off" distance from the start, the activity is Automotive, and the phone was within the "at the car" distance of the start in the last 15 minutes.
+
 *Ask* sends a notification with a Stop button. *Automatic* stops the parking by itself if the phone was within the "at the car" distance (default 200 m) of the start position shortly before CarPlay connected, and asks otherwise. Each parking is stopped or asked about at most once.
 
 ### Setup

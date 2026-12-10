@@ -217,3 +217,27 @@ async def test_start_position_from_history(hass, aioclient_mock, freezer):
     await _carplay(hass)
     await _move(hass, CAR, 12)  # zone point is 1.1 km from the real car
     assert _stopped(aioclient_mock)
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_asks_without_carplay_when_driving_from_car(hass, aioclient_mock, freezer):
+    """Live case 2026-12-10: the audio sensor never reported CarPlay."""
+    entry, calls = await _setup(hass, aioclient_mock, "auto")
+    freezer.tick(timedelta(hours=1))
+    await _move(hass, (59.3114, 18.07), 0)  # about 150 m from the car
+    hass.states.async_set(ACTIVITY, "Automotive")
+    freezer.tick(timedelta(minutes=3))
+    await _move(hass, FAR, None)
+    assert not _stopped(aioclient_mock)
+    (msg,) = _autostop_msgs(calls)
+    assert msg.data["data"]["actions"][0]["action"] == f"PARKSTER_STOP|{entry.entry_id}"
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_no_question_without_carplay_when_not_at_car(hass, aioclient_mock, freezer):
+    _, calls = await _setup(hass, aioclient_mock, "auto")
+    freezer.tick(timedelta(hours=1))
+    hass.states.async_set(ACTIVITY, "Automotive")  # e.g. on a bus elsewhere
+    await _move(hass, FAR, None)
+    assert not _stopped(aioclient_mock)
+    assert not _autostop_msgs(calls)

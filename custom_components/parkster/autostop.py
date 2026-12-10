@@ -10,7 +10,10 @@ All of these must hold to stop automatically:
    position was seen at most NEAR_WINDOW before CarPlay connected.
 
 If 1-3 hold but 4 does not (for example CarPlay in someone else's car), the
-user is asked instead. Each parking triggers at most one stop or question.
+user is asked instead. The audio sensor often misses CarPlay, so without it
+the user is also asked when 2 holds, the activity is Automotive and a fix near
+the start was seen in the last NEAR_WINDOW. Each parking triggers at most one
+stop or question.
 """
 
 from __future__ import annotations
@@ -223,27 +226,37 @@ class ParksterAutoStop:
         speed = tracker.attributes.get("speed") if tracker else None
         if isinstance(speed, (int, float)) and speed >= MIN_SPEED:
             return True
-        if self.activity:
-            act = self.hass.states.get(self.activity)
-            return act is not None and act.state.lower() == AUTOMOTIVE
-        return False
+        return self._automotive()
+
+    def _automotive(self) -> bool:
+        act = self.hass.states.get(self.activity) if self.activity else None
+        return act is not None and act.state.lower() == AUTOMOTIVE
 
     @callback
     def _evaluate(self, now: datetime) -> None:
-        if self._start is None or self._carplay_since is None:
+        if self._start is None:
             return
         tracker = self.hass.states.get(self.tracker)
         pos = fix(tracker)
         if pos is None or distance_m(self._start, pos) < self.drive:
             return
-        if not self._moving(tracker):
+        if self._carplay_since is not None:
+            if not self._moving(tracker):
+                return
+            since = self._carplay_since
+            may_stop = True
+        else:
+            # The audio sensor often misses CarPlay: iOS gives the app no
+            # background time. Driving off is then only asked about.
+            if not self._automotive():
+                return
+            since = now
+            may_stop = False
+        was_at_car = self._last_near is not None and self._last_near >= since - NEAR_WINDOW
+        if not was_at_car and not may_stop:
             return
-        was_at_car = (
-            self._last_near is not None
-            and self._last_near >= self._carplay_since - NEAR_WINDOW
-        )
         self._done = True
-        if self.mode == AUTOSTOP_AUTO and was_at_car:
+        if self.mode == AUTOSTOP_AUTO and may_stop and was_at_car:
             self.hass.async_create_task(self._stop())
         else:
             self._ask()

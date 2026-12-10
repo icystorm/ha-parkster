@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3
+
+- Stop parking when driving off: if the phone does not report CarPlay but the activity is Automotive, you were at the car in the last 15 minutes and are now past the "driven off" distance, you get the question with a Stop button. Without CarPlay the parking is never stopped automatically.
+
 ## 0.4.2
 
 - Extending respects the zone's maximum parking time: the extension is shortened to what is still allowed, and the notification's extend button shows the actual minutes or disappears once the maximum is reached.

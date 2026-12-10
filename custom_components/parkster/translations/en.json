@@ -46,7 +46,7 @@
         "data_description": {
           "notify_service": "While a parking runs, this device gets a Live Activity with the remaining time and a notification with Extend and Stop buttons. Leave empty to turn this off.",
           "notify_enabled": "Off = no Live Activity and no notification, even with a phone selected.",
-          "autostop": "Needs CarPlay. Ask = notification with a Stop button. Automatic = stops by itself if you were at the car shortly before CarPlay connected, otherwise asks.",
+          "autostop": "Needs the activity sensor; CarPlay is used when the phone reports it. Ask = notification with a Stop button. Automatic = stops by itself if CarPlay is connected and you were at the car shortly before, otherwise asks.",
           "tracker": "device_tracker of the phone that connects to CarPlay.",
           "audio_sensor": "Companion app sensor Audio Output; it reports CarPlay while connected.",
           "activity_sensor": "Companion app sensor Activity; Automotive counts as driving if the location has no speed.",
