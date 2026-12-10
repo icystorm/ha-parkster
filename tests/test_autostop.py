@@ -332,3 +332,20 @@ def test_closest_fix_prefers_arrival_after_check_in():
     ]
     when = datetime(2026, 12, 10, 17, 31, 47, tzinfo=timezone.utc)
     assert closest_fix(states, when) == parked
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_no_trigger_before_moving_from_carplay_point(hass, aioclient_mock, freezer):
+    """Live case: wrong start 2 km off, Automotive as soon as CarPlay connected."""
+    with patch(
+        "custom_components.parkster.autostop.position_at", return_value=(59.33, 18.07)
+    ):
+        _, calls = await _setup(hass, aioclient_mock, "auto")
+    freezer.tick(timedelta(hours=1))
+    await _move(hass, CAR, 0)
+    await _carplay_event(hass, True)
+    hass.states.async_set(ACTIVITY, "Automotive")
+    await _move(hass, (59.3105, 18.07), 0)  # 55 m: still parking out
+    assert not _autostop_msgs(calls)
+    await _move(hass, (59.313, 18.07), 10)  # 330 m from the CarPlay point
+    assert len(_autostop_msgs(calls)) == 1

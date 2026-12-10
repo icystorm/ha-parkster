@@ -61,6 +61,7 @@ START_LOOKBACK = timedelta(minutes=10)
 EVENT_CARPLAY = "parkster_carplay"
 # A reconnect within this time counts as the same CarPlay session.
 RECONNECT_GRACE = timedelta(minutes=5)
+MOVE_AFTER_CARPLAY = 100  # metres
 
 Position = tuple[float, float]
 
@@ -183,6 +184,10 @@ class ParksterAutoStop:
         self._carplay_since: datetime | None = None
         self._carplay_via_event = False
         self._carplay_lost: tuple[datetime, datetime] | None = None
+        # First fix after CarPlay connected; driving off counts only once the
+        # phone has moved MOVE_AFTER_CARPLAY from it (sitting in the car is not
+        # driving, and iOS reports Automotive as soon as CarPlay connects).
+        self._carplay_pos: Position | None = None
         self._done = False
 
     @callback
@@ -272,6 +277,7 @@ class ParksterAutoStop:
                     self._carplay_since = lost[0]
                 else:
                     self._carplay_since = now
+                    self._carplay_pos = None
                     self._request_location()
             self._carplay_lost = None
             self._carplay_via_event = self._carplay_via_event or via_event
@@ -300,9 +306,13 @@ class ParksterAutoStop:
             return
         tracker = self.hass.states.get(self.tracker)
         pos = fix(tracker)
+        if pos is not None and self._carplay_since is not None and self._carplay_pos is None:
+            self._carplay_pos = pos
         if pos is None or distance_m(self._start, pos) < self.drive:
             return
         if self._carplay_since is not None:
+            if distance_m(self._carplay_pos, pos) < MOVE_AFTER_CARPLAY:
+                return
             if not self._moving(tracker):
                 return
             since = self._carplay_since

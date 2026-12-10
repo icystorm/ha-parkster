@@ -47,7 +47,7 @@ The parking counts as driven off when all of these hold:
 - an accurate location (at most 100 m uncertainty) is at least the "driven off" distance (default 300 m) from where the parking started,
 - the phone moves at car speed (at least 4 m/s) or the activity is Automotive.
 
-Sitting in the parked car or walking to it and away again does not count. The start position is the phone's location when the parking started (from the recorder), or the zone's position if none is known.
+Nothing happens until the phone has moved at least 100 m from where it was when CarPlay connected. Sitting in the parked car or walking to it and away again does not count. The start position is the phone's location when the parking started (from the recorder), or the zone's position if none is known.
 
 Without CarPlay, you are asked (never stopped automatically) when an accurate location is at least the "driven off" distance from the start, the activity is Automotive, and the phone was within the "at the car" distance of the start in the last 15 minutes.
 

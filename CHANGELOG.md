@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.7
+
+- Stop parking when driving off: nothing happens until the phone has moved at least 100 m from where it was when CarPlay connected. iOS reports Automotive as soon as CarPlay connects, which triggered the question while still parked.
+
 ## 0.4.6
 
 - Stop parking when driving off: when the parking is found after it started (e.g. after a restart), the start position is the tracker fix closest in time to check-in instead of the last one before it. The last fix before check-in was often still from the approach drive.
