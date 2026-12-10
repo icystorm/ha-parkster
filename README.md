@@ -51,7 +51,14 @@ Sitting in the parked car or walking to it and away again does not count. The st
 
 *Ask* sends a notification with a Stop button. *Automatic* stops the parking by itself if the phone was within the "at the car" distance (default 200 m) of the start position shortly before CarPlay connected, and asks otherwise. Each parking is stopped or asked about at most once.
 
-iOS reports locations irregularly. For a quicker reaction, add a personal automation in the Shortcuts app: *When CarPlay connects* → Home Assistant *Update Sensors*, run immediately.
+### Setup
+
+1. Open the integration's options and set *Stop parking when driving off* to *Ask* or *Automatic*. Start with *Ask* until you have seen it trigger reliably.
+2. Pick the phone's entities from the Companion app:
+   - Phone location: `device_tracker.<phone>`
+   - Audio output sensor: `sensor.<phone>_audio_output` (reports `CarPlay` while connected; this is how CarPlay is detected)
+   - Activity sensor (optional): `sensor.<phone>_activity`
+3. In the Shortcuts app, create a personal automation: *CarPlay* → *Connects* → *Run Immediately*, with the Home Assistant action *Update Sensors*. Without it, iOS sends the location only about every 5 minutes while driving, and the parking is stopped correspondingly later.
 
 ## Buttons
 
