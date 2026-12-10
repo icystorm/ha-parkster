@@ -48,7 +48,7 @@ Optional, off by default. Needs an iPhone with the Companion app and CarPlay. In
 - CarPlay is connected (Shortcuts event or audio output sensor),
 - an accurate location (at most 100 m uncertainty) is at least the "driven off" distance (default 300 m) from where the parking started and at least 100 m from where CarPlay connected,
 - the phone moves at car speed (at least 4 m/s) or the activity is Automotive,
-- the phone was within the "at the car" distance (default 200 m) of the start position at most 15 minutes before CarPlay connected.
+- the phone was within the "at the car" distance (default 200 m) of the start position at most 15 minutes before CarPlay connected, or its last known position was there when CarPlay connected.
 
 Sitting in the parked car or walking to it and away again does not count. The start position is the phone's location closest in time to the parking start (from the recorder), or the zone's position if none is known.
 

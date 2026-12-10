@@ -303,6 +303,7 @@ async def test_long_carplay_break_asks(hass, aioclient_mock, freezer):
     await _carplay_event(hass, True)
     freezer.tick(timedelta(minutes=20))
     await _carplay_event(hass, False)
+    await _move(hass, (59.33, 18.07), 0)  # stopped somewhere 2 km away
     freezer.tick(timedelta(minutes=30))
     await _carplay_event(hass, True)
     await _move(hass, FAR, 12)
@@ -350,4 +351,16 @@ async def test_no_stop_before_moving_from_carplay_point(hass, aioclient_mock, fr
     await _move(hass, (59.313, 18.07), 0)  # 333 m from start, 55 m from CarPlay
     assert not _stopped(aioclient_mock)
     await _move(hass, (59.315, 18.07), 10)
+    assert _stopped(aioclient_mock)
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_stale_fix_by_the_car_counts_as_at_car(hass, aioclient_mock, freezer):
+    """Live case Rissne: last fix 40 min before CarPlay, 30 m from the car."""
+    await _setup(hass, aioclient_mock, "auto")
+    await _move(hass, (59.3103, 18.07), 0)
+    freezer.tick(timedelta(minutes=40))  # phone indoors, no new fix
+    await _carplay_event(hass, True)
+    hass.states.async_set(ACTIVITY, "Automotive")
+    await _move(hass, FAR, None)
     assert _stopped(aioclient_mock)

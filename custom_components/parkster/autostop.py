@@ -280,6 +280,15 @@ class ParksterAutoStop:
                 else:
                     self._carplay_since = now
                     self._carplay_pos = None
+                    # A phone that stayed put reports no new fix: if its last
+                    # known position is by the car, it has been there since.
+                    last = fix(self.hass.states.get(self.tracker))
+                    if (
+                        last is not None
+                        and self._start is not None
+                        and distance_m(self._start, last) <= self.near
+                    ):
+                        self._last_near = now
                     self._request_location()
                     self._ask()
             self._carplay_lost = None

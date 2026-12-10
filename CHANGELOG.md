@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- Stop parking when driving off: if the phone's last known position is by the car when CarPlay connects, you count as having been at the car, even if that position is older than 15 minutes. A phone that stays put indoors often reports no new location for a long time.
+
 ## 0.5.0
 
 - The question with a Stop button now comes every time CarPlay connects while a parking runs, not only after driving off. A reconnect within 5 minutes asks nothing.
