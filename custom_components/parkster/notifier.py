@@ -11,7 +11,12 @@ from homeassistant.util import dt as dt_util
 
 from .api import ParksterError
 from .const import CONF_NOTIFY_ENABLED, CONF_NOTIFY_SERVICE
-from .coordinator import ParksterConfigEntry, ParksterCoordinator, ms_to_datetime
+from .coordinator import (
+    ParksterConfigEntry,
+    ParksterCoordinator,
+    extension_room,
+    ms_to_datetime,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -126,20 +131,29 @@ class ParksterNotifier:
                 },
             }
         )
+        actions: list[dict[str, Any]] = []
+        room = extension_room(parking)
+        add = self.coordinator.extend_minutes
+        if room is not None:
+            add = min(add, room)
+        if add > 0:
+            actions.append(
+                {
+                    "action": f"{ACTION_EXTEND}|{self.entry.entry_id}",
+                    "title": t["extend"].format(add),
+                }
+            )
+        actions.append(
+            {
+                "action": f"{ACTION_STOP}|{self.entry.entry_id}",
+                "title": t["stop"],
+                "destructive": True,
+            }
+        )
         push_data: dict[str, Any] = {
             "tag": self._push_tag,
             "url": url,
-            "actions": [
-                {
-                    "action": f"{ACTION_EXTEND}|{self.entry.entry_id}",
-                    "title": t["extend"].format(self.coordinator.extend_minutes),
-                },
-                {
-                    "action": f"{ACTION_STOP}|{self.entry.entry_id}",
-                    "title": t["stop"],
-                    "destructive": True,
-                },
-            ],
+            "actions": actions,
         }
         if not first:
             # Extensions replace the push quietly.

@@ -50,6 +50,24 @@ class ParksterData:
         return min(self.short_term, key=lambda p: p.get("timeoutTime") or 0)
 
 
+def booked_minutes(parking: dict[str, Any]) -> int:
+    """Booked duration of a parking in minutes, from check-in to planned end."""
+    return round((parking["timeoutTime"] - parking["checkInTime"]) / 60000)
+
+
+def extension_room(parking: dict[str, Any]) -> int | None:
+    """Minutes the parking can still be extended by; None = no known limit."""
+    if parking.get("changeTimeoutProhibited") or parking.get("modificationProhibited"):
+        return 0
+    zone = parking.get("parkingZone") or {}
+    limit = zone.get("maxTimeoutMinutes") or (zone.get("feeZone") or {}).get(
+        "maxTimeoutMinutes"
+    )
+    if not limit:
+        return None
+    return max(0, int(limit) - booked_minutes(parking))
+
+
 class ParksterCoordinator(DataUpdateCoordinator[ParksterData]):
     """Fetches /people/login as rarely as possible."""
 
@@ -124,10 +142,17 @@ class ParksterCoordinator(DataUpdateCoordinator[ParksterData]):
         )
         if current is None:
             raise ParksterError(f"No running parking {parking_id}")
+        room = extension_room(current)
+        if room is not None and room <= 0:
+            raise ParksterError("This parking cannot be extended further")
+        add = minutes if room is None else min(minutes, room)
         # The API takes the new total duration since check-in, not the minutes
         # to add (confirmed live: offset 15 on a 50-minute parking cut it to 15).
-        total = round((current["timeoutTime"] - current["checkInTime"]) / 60000)
-        parking = await self.client.extend_parking(parking_id, total + minutes)
+        parking = await self.client.extend_parking(
+            parking_id, booked_minutes(current) + add
+        )
+        # The answer lacks id, zone and car; keep them from the known parking.
+        parking = {**current, **parking, "id": parking_id}
         self.apply_parking(parking)
         return parking
 

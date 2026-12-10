@@ -4,6 +4,8 @@ from datetime import timedelta
 
 from freezegun.api import FrozenDateTimeFactory
 import pytest
+
+from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -195,3 +197,48 @@ async def test_disabled_in_options(hass, aioclient_mock):
     calls = async_mock_service(hass, "notify", PHONE)
     await _setup(hass, entry, aioclient_mock, "login_parking.json")
     assert calls == []
+
+
+def _with_limit(limit: int) -> dict:
+    login = load("login_parking.json")
+    login["shortTermParkings"][0]["parkingZone"]["maxTimeoutMinutes"] = limit
+    return login
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_extend_capped_at_zone_maximum(hass, aioclient_mock, entry_with_phone):
+    """30 min booked, zone allows 40: +20 becomes +10, then no more extending."""
+    calls = async_mock_service(hass, "notify", PHONE)
+    aioclient_mock.get(LOGIN_URL, json=_with_limit(40))
+    entry_with_phone.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry_with_phone.entry_id)
+    await hass.async_block_till_done()
+    assert calls[1].data["data"]["actions"][0]["title"] == "+10 min"
+
+    # Real answers carry no id, zone or car.
+    answer = {"timeoutTime": _extended(10)["timeoutTime"], "cost": 0}
+    aioclient_mock.put(f"{API}/parkings/short-term/555/timeout", json=answer)
+    hass.bus.async_fire(
+        "mobile_app_notification_action",
+        {"action": f"PARKSTER_EXTEND|{entry_with_phone.entry_id}"},
+    )
+    await hass.async_block_till_done()
+
+    put = [c for c in aioclient_mock.mock_calls if c[0].upper() == "PUT"]
+    assert dict(put[0][2])["offset"] == "40"
+    coordinator = entry_with_phone.runtime_data
+    assert len(coordinator.data.short_term) == 1
+    assert coordinator.data.current["id"] == 555
+    push = calls[3]
+    assert [a["action"] for a in push.data["data"]["actions"]] == [
+        f"PARKSTER_STOP|{entry_with_phone.entry_id}"
+    ]
+
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "button",
+            "press",
+            {"entity_id": "button.parkster_extend_parking"},
+            blocking=True,
+        )
+    assert len([c for c in aioclient_mock.mock_calls if c[0].upper() == "PUT"]) == 1

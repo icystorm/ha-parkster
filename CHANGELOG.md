@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2
+
+- Extending respects the zone's maximum parking time: the extension is shortened to what is still allowed, and the notification's extend button shows the actual minutes or disappears once the maximum is reached.
+- Parkings Parkster marks as not changeable are no longer extended.
+- Fix: after extending, the parking briefly appeared twice with incomplete data until the next poll.
+
 ## 0.4.1
 
 - Fix: extending a parking set its total duration to the extension (e.g. 15 minutes) instead of adding the minutes. Parkster's API expects the new total duration since check-in.
