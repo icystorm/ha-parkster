@@ -46,13 +46,13 @@ Optional, off by default. Needs an iPhone with the Companion app and CarPlay. In
 **Automatic stop.** With *Automatic*, the parking is also stopped when all of these hold:
 
 - CarPlay is connected (Shortcuts event or audio output sensor),
-- an accurate location (at most 100 m uncertainty) is at least the "driven off" distance (default 300 m) from where the parking started and at least 100 m from where CarPlay connected,
+- an accurate location (at most 100 m uncertainty) is at least the "driven off" distance (default 300 m) from every start position and at least 100 m from where CarPlay connected,
 - the phone moves at car speed (at least 4 m/s) or the activity is Automotive,
-- the phone was within the "at the car" distance (default 200 m) of the start position at most 15 minutes before CarPlay connected, or its last known position was there when CarPlay connected.
+- the phone was at the car at most 15 minutes before CarPlay connected: a location within the "at the car" distance (default 200 m) of a start position, or the first new location after one. A phone that rests by the car often reports nothing new until it moves, so its last known position counts as well.
 
-Sitting in the parked car or walking to it and away again does not count. The start position is the phone's location closest in time to the parking start (from the recorder), or the zone's position if none is known.
+Sitting in the parked car or walking to it and away again does not count. The start positions are the phone's last location before the parking started and its locations in the 10 minutes after (from the recorder), or the zone's position if none is known. The phone often reports the parked car only minutes after the parking started, so the last location before it may still be on the road.
 
-**Without CarPlay.** If CarPlay is not reported, you are asked once when an accurate location is at least the "driven off" distance from the start, the activity is Automotive, and the phone was within the "at the car" distance of the start in the last 15 minutes. It is never stopped automatically without CarPlay.
+**Without CarPlay.** If CarPlay is not reported, you are asked once when an accurate location is at least the "driven off" distance from every start position, the activity is Automotive, and the phone was at the car in the last 15 minutes. It is never stopped automatically without CarPlay.
 
 ### Setup
 

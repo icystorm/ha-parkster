@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2
+
+- Stop parking when driving off: the integration now keeps several start positions, the last location before the parking started and the locations of the 10 minutes after it. Before, it kept only one, which could still be on the road hundreds of metres from the car, so driving off was never detected.
+- The first new location after leaving the car counts as "at the car". A phone that rests by the car reports nothing new until it moves again.
+
 ## 0.5.1
 
 - Stop parking when driving off: if the phone's last known position is by the car when CarPlay connects, you count as having been at the car, even if that position is older than 15 minutes. A phone that stays put indoors often reports no new location for a long time.

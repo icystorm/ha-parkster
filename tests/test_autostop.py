@@ -213,7 +213,7 @@ async def test_off_does_nothing(hass, aioclient_mock, freezer):
 async def test_start_position_from_history(hass, aioclient_mock, freezer):
     real_car = (59.30, 18.07)  # about 1.1 km from the zone point
     with patch(
-        "custom_components.parkster.autostop.position_at", return_value=real_car
+        "custom_components.parkster.autostop.positions_at", return_value=[real_car]
     ):
         await _setup(hass, aioclient_mock, "auto")
     freezer.tick(timedelta(hours=1))
@@ -311,13 +311,13 @@ async def test_long_carplay_break_asks(hass, aioclient_mock, freezer):
     assert len(_autostop_msgs(calls)) == 2
 
 
-def test_closest_fix_prefers_arrival_after_check_in():
+def test_start_fixes_keep_fix_before_and_arrival_after_check_in():
     """Live case Rissne: check-in 18:31:47, fixes 18:27:36 (driving) and 18:32:36."""
     from datetime import datetime, timezone
 
     from homeassistant.core import State
 
-    from custom_components.parkster.autostop import closest_fix
+    from custom_components.parkster.autostop import start_fixes
 
     def st(hh, mm, ss, lat, lon):
         return State(
@@ -330,13 +330,61 @@ def test_closest_fix_prefers_arrival_after_check_in():
     driving = (59.3965, 17.9518)
     parked = (59.3773, 17.9433)
     states = [
+        st(17, 20, 0, 59.40, 17.96),  # older fix before check-in
         st(17, 27, 36, *driving),
         st(17, 31, 0, *driving),  # same fix written again
         st(17, 32, 36, *parked),
         st(17, 40, 0, *parked),
     ]
     when = datetime(2026, 12, 10, 17, 31, 47, tzinfo=timezone.utc)
-    assert closest_fix(states, when) == parked
+    assert start_fixes(states, when) == [driving, parked]
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_first_start_fix_on_the_road_and_long_rest(hass, aioclient_mock, freezer):
+    """Live case 2026-12-16: the fix before check-in lay 470 m from the car, the
+    phone then rested 27 min by the car without new fixes, and the only fix of
+    the drive came 400 m from the first start fix."""
+    on_road = (59.19613, 17.62103)
+    car = (59.19828, 17.62811)
+    with patch(
+        "custom_components.parkster.autostop.positions_at",
+        return_value=[on_road, car],
+    ):
+        _, calls = await _setup(hass, aioclient_mock, "auto")
+    freezer.tick(timedelta(minutes=15))
+    await _move(hass, (59.19825, 17.62805), 0)  # walked off, phone rests here
+    freezer.tick(timedelta(minutes=27))
+    await _carplay_event(hass, True)
+    assert len(_autostop_msgs(calls)) == 1
+    freezer.tick(timedelta(minutes=1))
+    await _move(hass, (59.19383, 17.62652), None)  # first fix of the drive
+    assert not _stopped(aioclient_mock)
+    hass.states.async_set(ACTIVITY, "Automotive")
+    await hass.async_block_till_done()
+    assert _stopped(aioclient_mock)
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_first_start_fix_on_the_road_asks_without_carplay(
+    hass, aioclient_mock, freezer
+):
+    """Same case without the CarPlay event: asked once instead."""
+    on_road = (59.19613, 17.62103)
+    car = (59.19828, 17.62811)
+    with patch(
+        "custom_components.parkster.autostop.positions_at",
+        return_value=[on_road, car],
+    ):
+        _, calls = await _setup(hass, aioclient_mock, "auto")
+    freezer.tick(timedelta(minutes=15))
+    await _move(hass, (59.19825, 17.62805), 0)
+    freezer.tick(timedelta(minutes=28))
+    await _move(hass, (59.19383, 17.62652), None)
+    hass.states.async_set(ACTIVITY, "Automotive")
+    await hass.async_block_till_done()
+    assert not _stopped(aioclient_mock)
+    assert len(_autostop_msgs(calls)) == 1
 
 
 @pytest.mark.freeze_time(NOW)

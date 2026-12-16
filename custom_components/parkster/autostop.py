@@ -6,15 +6,19 @@ RECONNECT_GRACE is the same session and asks nothing.
 
 In mode "auto" the parking is also stopped when all of these hold:
 1. CarPlay is connected.
-2. A recent accurate fix lies at least `drive_distance` from where the
-   parking started and MOVE_AFTER_CARPLAY from where CarPlay connected.
+2. A recent accurate fix lies at least `drive_distance` from every start
+   position and MOVE_AFTER_CARPLAY from where CarPlay connected.
 3. The phone moves like a car: speed at least MIN_SPEED or Automotive.
-4. The user was at the car: a fix within `near_distance` of the start was
-   seen at most NEAR_WINDOW before CarPlay connected.
+4. The user was at the car: a fix within `near_distance` of a start position
+   (or the first fix after leaving it) was seen at most NEAR_WINDOW before
+   CarPlay connected.
+
+Start positions are the last fix before check-in and the fixes of the
+START_LOOKBACK after it: trackers often report the parked car only minutes
+after the parking was started, so one fix alone may lie on the road before.
 
 Without CarPlay the user is asked once when 2 (start distance) holds, the
-activity is Automotive and a fix near the start was seen in the last
-NEAR_WINDOW.
+activity is Automotive and the user was at the car in the last NEAR_WINDOW.
 """
 
 from __future__ import annotations
@@ -108,53 +112,44 @@ def fix(state: State | None) -> Position | None:
     return (float(lat), float(lon))
 
 
-def closest_fix(states: list[State], when: datetime) -> Position | None:
-    """Accurate position whose first report lies closest in time to `when`.
-
-    Trackers such as iCloud3 write the same fix again with a new timestamp,
-    so each position counts from the first state that reported it.
-    """
-    best: tuple[timedelta, Position] | None = None
-    prev: Position | None = None
+def start_fixes(states: list[State], when: datetime) -> list[Position]:
+    """Last accurate position before `when` and the distinct ones after it."""
+    before: Position | None = None
+    after: list[Position] = []
     for state in states:
         pos = fix(state)
-        if pos is None or pos == prev:
-            prev = pos if pos is not None else prev
+        if pos is None:
             continue
-        prev = pos
-        gap = abs(state.last_updated - when)
-        if best is None or gap < best[0]:
-            best = (gap, pos)
-    return best[1] if best else None
+        if state.last_updated <= when:
+            before = pos
+        elif pos != before and pos not in after:
+            after.append(pos)
+    return ([before] if before is not None else []) + after
 
 
-async def position_at(
+async def positions_at(
     hass: HomeAssistant, entity_id: str, when: datetime
-) -> Position | None:
-    """Tracker position closest in time to `when`, from the recorder.
-
-    A fix shortly after check-in usually beats the last one before it: the
-    phone often reports its arrival only after the parking was started.
-    """
+) -> list[Position]:
+    """Tracker positions around `when` (see start_fixes), from the recorder."""
     try:
         from homeassistant.components.recorder import get_instance, history  # noqa: PLC0415
     except ImportError:
-        return None
+        return []
     if "recorder" not in hass.config.components:
-        return None
+        return []
 
     def _query() -> list[State]:
         states = history.state_changes_during_period(
             hass,
             when - START_LOOKBACK,
-            when + START_LOOKBACK,
+            min(when + START_LOOKBACK, dt_util.utcnow()),
             entity_id,
             include_start_time_state=True,
         )
         return states.get(entity_id, [])
 
     states = await get_instance(hass).async_add_executor_job(_query)
-    return closest_fix(states, when)
+    return start_fixes(states, when)
 
 
 class ParksterAutoStop:
@@ -180,8 +175,12 @@ class ParksterAutoStop:
 
     def _reset(self, parking_id: Any) -> None:
         self._parking_id = parking_id
-        self._start: Position | None = None
+        self._started: datetime | None = None
+        self._anchors: list[Position] = []
         self._last_near: datetime | None = None
+        # Whether the last new accurate fix was near a start position.
+        self._near = False
+        self._last_pos: Position | None = None
         self._carplay_since: datetime | None = None
         self._carplay_via_event = False
         self._carplay_lost: tuple[datetime, datetime] | None = None
@@ -220,20 +219,24 @@ class ParksterAutoStop:
 
     async def _init_start(self, parking: dict[str, Any]) -> None:
         started = ms_to_datetime(parking.get("checkInTime")) or dt_util.utcnow()
-        pos = None
-        if dt_util.utcnow() - started < timedelta(minutes=3):
-            pos = fix(self.hass.states.get(self.tracker))
-        if pos is None:
-            pos = await position_at(self.hass, self.tracker, started)
-        if pos is None:
+        current = fix(self.hass.states.get(self.tracker))
+        anchors: list[Position] = []
+        if dt_util.utcnow() - started < timedelta(minutes=3) and current is not None:
+            anchors = [current]
+        if not anchors:
+            anchors = await positions_at(self.hass, self.tracker, started)
+        if not anchors:
             zone = parking.get("parkingZone") or {}
             if zone.get("latitude") is not None and zone.get("longitude") is not None:
-                pos = (float(zone["latitude"]), float(zone["longitude"]))
+                anchors = [(float(zone["latitude"]), float(zone["longitude"]))]
         if parking.get("id") != self._parking_id:
             return
-        self._start = pos
-        self._last_near = started if pos is not None else None
-        _LOGGER.debug("Parking %s start position %s", self._parking_id, pos)
+        self._started = started
+        self._anchors = anchors
+        self._last_near = started if anchors else None
+        self._last_pos = current
+        self._near = current is not None and self._is_near(current)
+        _LOGGER.debug("Parking %s start positions %s", self._parking_id, anchors)
 
     # --- sensor updates ----------------------------------------------------
 
@@ -252,11 +255,35 @@ class ParksterAutoStop:
                 # The sensor often shows the speaker while CarPlay is
                 # connected, so it only ends what it started itself.
                 self._set_carplay(False, now, via_event=False)
-        elif entity_id == self.tracker and self._start is not None:
-            if (pos := fix(new)) is not None and distance_m(self._start, pos) <= self.near:
-                self._last_near = now
+        elif entity_id == self.tracker and self._anchors:
+            self._on_fix(fix(new), now)
 
         self._evaluate(now)
+
+    def _on_fix(self, pos: Position | None, now: datetime) -> None:
+        # Trackers such as iCloud3 write the same fix again; only new ones count.
+        if pos is None or pos == self._last_pos:
+            return
+        self._last_pos = pos
+        if (
+            self._started is not None
+            and now <= self._started + START_LOOKBACK
+            and pos not in self._anchors
+        ):
+            # Still arriving: the phone may report the parked car only now.
+            self._anchors.append(pos)
+        near = self._is_near(pos)
+        if near or self._near:
+            # The first fix after leaving the car still comes from the car: a
+            # phone at rest reports nothing until it moves again.
+            self._last_near = now
+        self._near = near
+
+    def _is_near(self, pos: Position) -> bool:
+        return any(distance_m(a, pos) <= self.near for a in self._anchors)
+
+    def _start_distance(self, pos: Position) -> float:
+        return min(distance_m(a, pos) for a in self._anchors)
 
     @callback
     def _on_carplay_event(self, event: Event) -> None:
@@ -282,12 +309,7 @@ class ParksterAutoStop:
                     self._carplay_pos = None
                     # A phone that stayed put reports no new fix: if its last
                     # known position is by the car, it has been there since.
-                    last = fix(self.hass.states.get(self.tracker))
-                    if (
-                        last is not None
-                        and self._start is not None
-                        and distance_m(self._start, last) <= self.near
-                    ):
+                    if self._near:
                         self._last_near = now
                     self._request_location()
                     self._ask()
@@ -314,13 +336,13 @@ class ParksterAutoStop:
 
     @callback
     def _evaluate(self, now: datetime) -> None:
-        if self._start is None:
+        if not self._anchors:
             return
         tracker = self.hass.states.get(self.tracker)
         pos = fix(tracker)
         if pos is not None and self._carplay_since is not None and self._carplay_pos is None:
             self._carplay_pos = pos
-        if pos is None or distance_m(self._start, pos) < self.drive:
+        if pos is None or self._start_distance(pos) < self.drive:
             return
         if self._carplay_since is not None:
             # The question went out when CarPlay connected; only a stop is left.
